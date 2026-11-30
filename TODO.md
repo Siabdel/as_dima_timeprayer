@@ -14,11 +14,8 @@
   - compteur de tasbih (`pc_tasbih`) ;
   - progression de lecture : l'API `/quran/progress/` existe (compte requis) mais l'app ne l'appelle pas.
   Déjà sur le compte : notifications, sons d'Adhan, méthode de calcul, madhhab, rappels Ramadan, lieu par défaut (depuis le correctif du bug 3).
-- [ ] **Demande 5 — Identité visuelle :**
-  - En-tête : fond aux couleurs du drapeau du Maroc (rouge, étoile verte), logo et nom de l'entreprise « DimAtlas Digital Solutions » (orthographe à confirmer : saisi « DiamAtlas »).
-  - Pied de page : « Copyright DimAtlas Solutions — dimatlas.com — Auteur : Abdelaziz Sadquaoui » (orthographe du nom à confirmer).
-  - Écran de démarrage bref (splash) aux couleurs du Maroc (vert/rouge) reprenant ces informations.
-  - Logo : à fournir (fichier) ou à créer.
+- [x] **Demande 5 — Identité visuelle** (déployé 2026-11-30) : en-tête rouge du drapeau avec liseré vert, logo provisoire (`public/icons/dimatlas-logo.svg`, étoile verte), « DimAtlas Digital Solutions » ; pied de page « © DimAtlas Digital Solutions · dimatlas.com · Auteur : Abdelaziz Sadquaoui » ; écran de démarrage rouge et vert (1,2 s, une fois par session, dans `index.html`).
+- [ ] Remplacer le logo provisoire par le logo définitif de DimAtlas s'il en existe un. Les icônes de l'app (écran d'accueil du téléphone) restent celles de Salawat.
 
 ## À vérifier (non testé dans un navigateur)
 - [ ] Suivi verset/mot : tester avec plusieurs récitateurs (certains n'ont peut-être pas de `timestamps`/`segments`).

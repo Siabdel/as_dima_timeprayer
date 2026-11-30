@@ -17,6 +17,9 @@
   --pc-gold: #E9C46A;
   --pc-gold-dark: #8a6d1f; // or assombri : utilisable en texte sur fond clair (AA)
   --pc-bg: #f8f9fa;
+  // Couleurs du drapeau marocain (en-tête, écran de démarrage)
+  --ma-red: #C1272D;   // texte blanc ≈ 5,9:1 → AA
+  --ma-green: #006233;
 
   // Alignement de la palette Bootstrap sur la marque (boutons, liens actifs)
   --bs-primary: #14746F;
@@ -51,23 +54,30 @@ a {
 }
 
 // ---------------------------------------------------------------------------
-// Navbar (vert islamique, texte blanc AA, accent or au survol)
+// Navbar aux couleurs du drapeau marocain : fond rouge, liseré vert, texte
+// blanc (AA). L'or sur rouge n'étant pas assez contrasté, l'état actif est
+// signalé par un soulignement blanc.
 // ---------------------------------------------------------------------------
-.navbar.bg-pc-green {
-  background-color: var(--pc-green);
+.navbar.bg-ma-red {
+  background-color: var(--ma-red);
+  border-bottom: 4px solid var(--ma-green);
 
   .nav-link {
-    color: rgba(255, 255, 255, 0.92);
+    color: #ffffff;
 
     &:hover,
     &:focus {
-      color: var(--pc-gold);
+      color: #ffffff;
+      text-decoration: underline;
+      text-underline-offset: 6px;
     }
 
-    // Lien de la page courante : soulignement doré
-    &.router-link-active {
-      color: var(--pc-gold);
+    // Lien de la page courante : soulignement blanc épais
+    &.router-link-exact-active {
       font-weight: 600;
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 6px;
     }
   }
 
@@ -76,7 +86,7 @@ a {
 
     &:hover,
     &:focus {
-      color: var(--pc-gold);
+      color: #ffffff;
     }
   }
 }
@@ -120,7 +130,7 @@ a {
 // ---------------------------------------------------------------------------
 .pc-footer {
   background-color: #ffffff;
-  border-top: 1px solid rgba(20, 116, 111, 0.15);
+  border-top: 3px solid var(--ma-green);
   color: #5c6b6a; // gris-vert contrasté ≈ 4,6:1 sur blanc → AA petit texte
 
   small {

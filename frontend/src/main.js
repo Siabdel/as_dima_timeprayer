@@ -20,3 +20,6 @@ app.use(createPinia());
 app.use(router);
 
 app.mount('#app');
+
+// Écran de démarrage (index.html) : masqué une fois l'application montée.
+window.__pcHideSplash?.();

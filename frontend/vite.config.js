@@ -38,7 +38,7 @@ export default defineConfig({
         name: 'Salawat — Prière & Coran',
         short_name: 'Salawat',
         description: 'Horaires de prière, météo, rappels Adhan et lecture du Saint Coran',
-        theme_color: '#14746F',
+        theme_color: '#C1272D',
         background_color: '#f8f9fa',
         display: 'standalone',
         id: '/',

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#14746F" />
+    <meta name="theme-color" content="#C1272D" />
     <meta
       name="description"
       content="Horaires de prière, rappels Adhan et lecture du Saint Coran — sans publicité, respectueux de votre vie privée."
@@ -29,8 +29,58 @@
     />
 
     <title>Salawat — Prière &amp; Coran</title>
+
+    <!-- Écran de démarrage (bref, une fois par session) aux couleurs du Maroc.
+         En HTML/CSS pur pour s'afficher avant le chargement du JavaScript. -->
+    <style>
+      #pc-splash {
+        position: fixed; inset: 0; z-index: 2000;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 0.35rem; padding: 1.5rem; text-align: center;
+        background: #C1272D; color: #fff;
+        border-bottom: 14px solid #006233;
+        font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        transition: opacity 0.4s ease;
+      }
+      #pc-splash img { width: 96px; height: 96px; margin-bottom: 0.75rem; }
+      #pc-splash .pc-splash-app { font-size: 1.9rem; font-weight: 700; margin: 0; }
+      #pc-splash .pc-splash-sub { font-size: 1rem; opacity: 0.95; margin: 0 0 1rem; }
+      #pc-splash .pc-splash-company { font-size: 1.05rem; font-weight: 600; margin: 0; }
+      #pc-splash .pc-splash-meta { font-size: 0.85rem; margin: 0; }
+      #pc-splash.pc-splash-hide { opacity: 0; pointer-events: none; }
+      @media (prefers-reduced-motion: reduce) { #pc-splash { transition: none; } }
+    </style>
   </head>
   <body>
+    <div id="pc-splash" role="presentation">
+      <img src="/icons/dimatlas-logo.svg" alt="" width="96" height="96" />
+      <p class="pc-splash-app">Salawat</p>
+      <p class="pc-splash-sub">Prière &amp; Coran</p>
+      <p class="pc-splash-company">DimAtlas Digital Solutions</p>
+      <p class="pc-splash-meta">Auteur : Abdelaziz Sadquaoui</p>
+      <p class="pc-splash-meta">© dimatlas.com</p>
+    </div>
+    <script>
+      // Une seule fois par session : pas d'écran de démarrage à chaque rechargement.
+      (function () {
+        var el = document.getElementById('pc-splash');
+        var seen = false;
+        try { seen = sessionStorage.getItem('pc_splash_seen') === '1'; } catch (e) {}
+        if (seen) { el.remove(); return; }
+        try { sessionStorage.setItem('pc_splash_seen', '1'); } catch (e) {}
+        var start = Date.now();
+        window.__pcHideSplash = function () {
+          var wait = Math.max(0, 1200 - (Date.now() - start));
+          setTimeout(function () {
+            el.classList.add('pc-splash-hide');
+            setTimeout(function () { el.remove(); }, 450);
+          }, wait);
+          window.__pcHideSplash = function () {};
+        };
+        // Sécurité : disparaît même si l'application ne démarre pas.
+        setTimeout(function () { window.__pcHideSplash(); }, 4000);
+      })();
+    </script>
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>
   </body>

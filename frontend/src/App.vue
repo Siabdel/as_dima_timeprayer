@@ -15,6 +15,8 @@ const router = useRouter();
 const auth = useAuthStore();
 const quranPlayer = useQuranPlayerStore();
 
+const currentYear = new Date().getFullYear();
+
 // Vrai si des tokens sont présents (session considérée active).
 const isAuthenticated = computed(() => auth.isAuthenticated);
 
@@ -41,13 +43,16 @@ onMounted(() => {
   <div class="d-flex flex-column min-vh-100">
     <!-- Navigation principale -->
     <nav
-      class="navbar navbar-expand-xl navbar-dark bg-pc-green shadow-sm"
+      class="navbar navbar-expand-xl navbar-dark bg-ma-red shadow-sm"
       aria-label="Navigation principale"
     >
       <div class="container">
-        <router-link class="navbar-brand fw-bold" to="/">
-          <img src="/icons/icon-192.png" alt="" width="30" height="30" class="pc-brand-icon me-2" />Salawat
-          <small class="fw-normal opacity-75 d-none d-sm-inline">Prière &amp; Coran</small>
+        <router-link class="navbar-brand pc-brand" to="/">
+          <img src="/icons/dimatlas-logo.svg" alt="" width="36" height="36" class="me-2" />
+          <span class="pc-brand-text">
+            <span class="fw-bold">Salawat</span>
+            <small class="pc-brand-company">DimAtlas Digital Solutions</small>
+          </span>
         </router-link>
 
         <!-- Bouton burger (mobile), piloté par le JS de Bootstrap -->
@@ -123,9 +128,14 @@ onMounted(() => {
       <router-view />
     </main>
 
-    <!-- Footer sobre : aucun suivi, aucune publicité -->
+    <!-- Footer : éditeur, auteur ; aucun suivi, aucune publicité -->
     <footer class="pc-footer py-3 text-center">
-      <small>Salawat · Prière &amp; Coran — sans publicité, respectueux de votre vie privée</small>
+      <small class="d-block">
+        © {{ currentYear }} DimAtlas Digital Solutions ·
+        <a href="https://dimatlas.com" target="_blank" rel="noopener">dimatlas.com</a>
+      </small>
+      <small class="d-block">Auteur : Abdelaziz Sadquaoui</small>
+      <small class="d-block mt-1">Salawat · Prière &amp; Coran — sans publicité, respectueux de votre vie privée</small>
     </footer>
 
     <!-- Lecteur audio du Coran : barre fixe en bas, visible pendant la lecture.
@@ -139,5 +149,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.pc-brand-icon { border-radius: 8px; vertical-align: -8px; }
+.pc-brand { display: flex; align-items: center; }
+.pc-brand-text { display: flex; flex-direction: column; line-height: 1.1; }
+.pc-brand-company { font-size: 0.72rem; font-weight: 400; letter-spacing: 0.02em; opacity: 0.95; }
 </style>
