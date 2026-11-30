@@ -92,7 +92,7 @@ rsync -az --delete -e "$SSHO" \
   --exclude .git --exclude node_modules --exclude frontend/dist --exclude frontend/dev-dist \
   --exclude frontend/public/quran --exclude frontend/.playwright-browsers \
   --exclude '__pycache__' --exclude '.pytest_cache' --exclude .env \
-  --exclude backend/db.sqlite3 --exclude frontend/test-results --exclude frontend/playwright-report \
+  --exclude backend/db.sqlite3 --exclude backend/venv --exclude frontend/test-results --exclude frontend/playwright-report \
   ./ django@dimatlas.com:/opt/salawat/
 ```
 
