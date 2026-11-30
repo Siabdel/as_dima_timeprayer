@@ -1,5 +1,24 @@
 # TODO
 
+## Bugs et demandes signalés (2026-11-30)
+- [ ] **Bug 1 — Inscription :** après la création d'un compte, aucun message ne confirme que l'enregistrement a réussi.
+- [ ] **Bug 2 — Calendrier :** en ouvrant le calendrier, l'app redemande de définir la localisation (elle devrait reprendre celle déjà choisie).
+- [ ] **Bug 3 — Notifications :** à l'heure de la prière, aucune notification et aucun Adhan.
+  Corrigé en local (2026-11-30), **non déployé** : le lieu choisi n'était jamais enregistré sur le compte (aucune API, `default_location` renvoyé comme identifiant), donc le scanner ignorait tout le monde ; le scanner ne notifiait aussi que si l'utilisateur avait ouvert l'app le jour même (horaires lus seulement dans le cache). Après déploiement : se connecter, choisir son lieu, activer les notifications, puis tester sur téléphone.
+- [ ] **Bug 4 — iPhone :** le message d'installation n'apparaît pas, l'icône n'est pas installée et l'app n'apparaît pas dans la liste des apps (sur iOS, l'installation passe par Safari → Partager → « Sur l'écran d'accueil » ; prévoir un guide affiché aux utilisateurs iPhone).
+- [ ] **Demande 6 — Données liées au compte** (revue du 2026-11-30) : ces données ne sont que dans le navigateur (`localStorage`) et sont perdues en changeant d'appareil ou de navigateur :
+  - statut des sourates, lecture et Hifz (`pc_surah_status`) ;
+  - récitateurs favoris (`pc_fav_reciters`) ;
+  - récitateur choisi, modes de suivi, affichage de la traduction et de la phonétique ;
+  - compteur de tasbih (`pc_tasbih`) ;
+  - progression de lecture : l'API `/quran/progress/` existe (compte requis) mais l'app ne l'appelle pas.
+  Déjà sur le compte : notifications, sons d'Adhan, méthode de calcul, madhhab, rappels Ramadan, lieu par défaut (depuis le correctif du bug 3).
+- [ ] **Demande 5 — Identité visuelle :**
+  - En-tête : fond aux couleurs du drapeau du Maroc (rouge, étoile verte), logo et nom de l'entreprise « DimAtlas Digital Solutions » (orthographe à confirmer : saisi « DiamAtlas »).
+  - Pied de page : « Copyright DimAtlas Solutions — dimatlas.com — Auteur : Abdelaziz Sadquaoui » (orthographe du nom à confirmer).
+  - Écran de démarrage bref (splash) aux couleurs du Maroc (vert/rouge) reprenant ces informations.
+  - Logo : à fournir (fichier) ou à créer.
+
 ## À vérifier (non testé dans un navigateur)
 - [ ] Suivi verset/mot : tester avec plusieurs récitateurs (certains n'ont peut-être pas de `timestamps`/`segments`).
 - [ ] Cache audio : `crossorigin="anonymous"` sur le `<audio>` ; vérifier que chaque hôte audio de récitateur envoie du CORS (sinon repli sans cache).
@@ -19,7 +38,8 @@
 
 ## Migration / données
 - [x] Migrations `accounts/0004_preferences_settings` et `0005_ramadan_reminders` appliquées en production (2026-11-25).
-- [ ] Utilisateurs ayant choisi « Maroc » avant la correction (valeur 14 = Russie) : leur faire re-sélectionner la méthode 21, ou migrer 14 → 21.
+- [x] Utilisateurs ayant choisi « Maroc » avant la correction (valeur 14 = Russie) : vérifié en production le 2026-11-30, aucun concerné (1 compte, 0 préférence enregistrée). Pas de migration nécessaire.
+- [x] Méthode de calcul par défaut passée de 3 (MWL) à 21 (Maroc), backend (`prayer_times/constants.py`) et frontend (store `prayerTimes`) — 2026-11-30, non déployé. Les visiteurs ayant déjà une méthode dans leur `localStorage` la gardent.
 
 ## Fonctionnalités restantes
 - [ ] Interface multilingue (la préférence `language` ne règle aujourd'hui que la traduction du Coran).

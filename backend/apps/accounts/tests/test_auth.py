@@ -1,4 +1,6 @@
 """Tests des endpoints d'authentification et des préférences."""
+from unittest.mock import patch
+
 import pytest
 from django.urls import reverse
 
@@ -120,6 +122,82 @@ class TestPreferences:
     def test_preferences_requires_auth(self, api_client):
         resp = api_client.get(PREFS_URL)
         assert resp.status_code == 401
+
+
+class TestDefaultLocation:
+    """Lieu par défaut : nécessaire aux notifications et à /prayer-times/today/."""
+
+    def test_save_coordinates_with_timezone(self, auth_client):
+        resp = auth_client.patch(
+            PREFS_URL,
+            {"default_location": {"latitude": 33.5731, "longitude": -7.5898,
+                                  "timezone": "Africa/Casablanca"}},
+            format="json",
+        )
+        assert resp.status_code == 200, resp.data
+        loc = resp.data["default_location"]
+        assert loc["latitude"] == pytest.approx(33.5731)
+        assert loc["timezone"] == "Africa/Casablanca"
+        assert loc["label"]  # libellé généré à partir des coordonnées
+        # Relu tel quel (objet, pas identifiant)
+        assert auth_client.get(PREFS_URL).data["default_location"]["longitude"] == pytest.approx(-7.5898)
+
+    @patch("apps.prayer_times.services.aladhan.fetch_prayer_times")
+    def test_city_resolved_via_aladhan(self, mock_fetch, auth_client):
+        mock_fetch.return_value = {
+            "fajr": "06:30", "sunrise": "07:55", "dhuhr": "13:20", "asr": "16:05",
+            "maghrib": "18:40", "isha": "20:00", "timezone": "Africa/Casablanca",
+            "latitude": 34.0209, "longitude": -6.8416,
+        }
+        resp = auth_client.patch(
+            PREFS_URL, {"default_location": {"city": "Rabat", "country": "Maroc"}}, format="json",
+        )
+        assert resp.status_code == 200, resp.data
+        loc = resp.data["default_location"]
+        assert loc["label"] == "Rabat"
+        assert loc["latitude"] == pytest.approx(34.0209)
+        assert loc["timezone"] == "Africa/Casablanca"
+
+    @patch("apps.prayer_times.services.aladhan.fetch_prayer_times")
+    def test_unknown_city_rejected(self, mock_fetch, auth_client):
+        from apps.prayer_times.services.aladhan import AladhanError
+
+        mock_fetch.side_effect = AladhanError("introuvable")
+        resp = auth_client.patch(
+            PREFS_URL, {"default_location": {"city": "Nulle-part"}}, format="json",
+        )
+        assert resp.status_code == 400
+
+    def test_update_reuses_same_location(self, auth_client):
+        from apps.locations.models import Location
+
+        for lat in (33.57, 34.02):
+            auth_client.patch(
+                PREFS_URL,
+                {"default_location": {"latitude": lat, "longitude": -7.0, "timezone": "Africa/Casablanca"}},
+                format="json",
+            )
+        assert Location.objects.count() == 1
+        assert float(Location.objects.get().latitude) == pytest.approx(34.02)
+
+    def test_cannot_point_to_another_users_location(self, auth_client, django_user_model):
+        """Avant : default_location acceptait un identifiant quelconque."""
+        from apps.locations.models import Location
+
+        other = django_user_model.objects.create_user(email="o@example.com", password="Passw0rd!xyz")
+        foreign = Location.objects.create(user=other, label="Ailleurs", latitude=1, longitude=1)
+        resp = auth_client.patch(PREFS_URL, {"default_location": foreign.id}, format="json")
+        assert resp.status_code == 400
+
+    def test_null_clears_location(self, auth_client):
+        auth_client.patch(
+            PREFS_URL,
+            {"default_location": {"latitude": 33.5, "longitude": -7.5, "timezone": "Africa/Casablanca"}},
+            format="json",
+        )
+        resp = auth_client.patch(PREFS_URL, {"default_location": None}, format="json")
+        assert resp.status_code == 200
+        assert resp.data["default_location"] is None
 
 
 class TestSettingsPreferences:

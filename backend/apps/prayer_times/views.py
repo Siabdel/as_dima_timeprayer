@@ -17,10 +17,12 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import UserPreference
 
+from .constants import DEFAULT_CALCULATION_METHOD
 from .serializers import PrayerTimesSerializer
 from django.core.cache import cache as django_cache
 
 from .services import aladhan, cache as prayer_cache, ramadan as ramadan_service
+from .services.timings import get_prayer_times
 
 logger = logging.getLogger(__name__)
 
@@ -42,41 +44,6 @@ def _parse_date(value: str | None) -> str | None:
     except ValueError:
         return None
     return value
-
-
-def _get_prayer_times(*, latitude, longitude, city, country, date_iso,
-                      method, madhhab) -> tuple[dict, bool]:
-    """
-    Récupère les horaires : cache d'abord, puis Aladhan, puis stale.
-    Retourne (données, stale).
-    """
-    key = prayer_cache.build_cache_key(
-        latitude=latitude, longitude=longitude, city=city, country=country,
-        date_iso=date_iso, method=method, madhhab=madhhab,
-    )
-
-    # 1. Cache : aucune requête externe si la donnée est fraîche.
-    cached = prayer_cache.get_cached(key)
-    if cached is not None:
-        return cached, False
-
-    # 2. Aladhan ; en cas d'échec → 3. sauvegarde périmée (stale-while-revalidate).
-    try:
-        data = aladhan.fetch_prayer_times(
-            date_iso=date_iso,
-            latitude=latitude, longitude=longitude,
-            city=city, country=country,
-            method=method, madhhab=madhhab,
-        )
-        ttl = prayer_cache.compute_cache_ttl(date_iso, data.get("timezone"))
-        prayer_cache.store(key, data, ttl)
-        return data, False
-    except aladhan.AladhanError:
-        logger.warning("Aladhan indisponible pour %s — tentative de lecture stale", key)
-        stale = prayer_cache.get_stale(key)
-        if stale is not None:
-            return stale, True
-        raise
 
 
 class PrayerTimesView(APIView):
@@ -108,7 +75,7 @@ class PrayerTimesView(APIView):
             )
 
         try:
-            method = int(params.get("method", 3))
+            method = int(params.get("method", DEFAULT_CALCULATION_METHOD))
         except ValueError:
             return _error_response(
                 "invalid_method", "Le paramètre method doit être un entier.",
@@ -143,7 +110,7 @@ class PrayerTimesView(APIView):
             location = {"city": city, "country": country or ""}
 
         try:
-            data, stale = _get_prayer_times(
+            data, stale = get_prayer_times(
                 latitude=latitude, longitude=longitude, city=city, country=country,
                 date_iso=date_iso, method=method, madhhab=madhhab,
             )
@@ -188,12 +155,12 @@ class PrayerTimesTodayView(APIView):
                 status.HTTP_400_BAD_REQUEST,
             )
 
-        method = prefs.calculation_method if prefs and prefs.calculation_method is not None else 3
+        method = prefs.calculation_method if prefs and prefs.calculation_method is not None else DEFAULT_CALCULATION_METHOD
         madhhab = prefs.madhhab if prefs else "standard"
         date_iso = dj_timezone.now().strftime(DATE_FORMAT)
 
         try:
-            data, stale = _get_prayer_times(
+            data, stale = get_prayer_times(
                 latitude=float(location.latitude), longitude=float(location.longitude),
                 city=None, country=None,
                 date_iso=date_iso, method=method, madhhab=madhhab,
@@ -268,7 +235,7 @@ class RamadanCalendarView(APIView):
                 status.HTTP_400_BAD_REQUEST,
             )
         try:
-            method = int(params.get("method", 3))
+            method = int(params.get("method", DEFAULT_CALCULATION_METHOD))
             hijri_year = int(params.get("hijri_year") or _default_ramadan_year())
         except ValueError:
             return _error_response(

@@ -3,7 +3,7 @@
 // organismes de référence suggérés par pays.
 // ===========================================================================
 
-/** Méthodes proposées (contrat API : entier 0-30, défaut 3). */
+/** Méthodes proposées (contrat API : entier 0-30, défaut 21 = Maroc). */
 export const CALC_METHODS = [
   { value: 3, label: 'Ligue Islamique Mondiale (MWL)' },
   { value: 12, label: 'UOIF — Union des Organisations Islamiques de France' },

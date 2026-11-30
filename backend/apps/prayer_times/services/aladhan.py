@@ -47,9 +47,13 @@ def _normalize_hijri(hijri: dict) -> dict:
 def _normalize_payload(data: dict) -> dict:
     """
     Transforme `data` d'Aladhan en format interne stable :
-      {fajr, sunrise, dhuhr, asr, maghrib, isha, hijri_date, timezone}
+      {fajr, sunrise, dhuhr, asr, maghrib, isha, hijri_date, timezone,
+       latitude, longitude}
+    Les coordonnées viennent de `meta` : pour une recherche par ville, ce sont
+    celles qu'Aladhan a résolues (utiles pour enregistrer le lieu par défaut).
     """
     timings = data.get("timings") or {}
+    meta = data.get("meta") or {}
     return {
         "fajr": _clean_timing(timings.get("Fajr", "")),
         "imsak": _clean_timing(timings.get("Imsak", "")),
@@ -59,8 +63,17 @@ def _normalize_payload(data: dict) -> dict:
         "maghrib": _clean_timing(timings.get("Maghrib", "")),
         "isha": _clean_timing(timings.get("Isha", "")),
         "hijri_date": _normalize_hijri(data.get("date", {}).get("hijri") or {}),
-        "timezone": (data.get("meta") or {}).get("timezone", ""),
+        "timezone": meta.get("timezone", ""),
+        "latitude": _as_float(meta.get("latitude")),
+        "longitude": _as_float(meta.get("longitude")),
     }
+
+
+def _as_float(value) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def fetch_prayer_times(

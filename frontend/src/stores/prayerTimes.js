@@ -50,8 +50,8 @@ export const usePrayerTimesStore = defineStore('prayerTimes', {
     location: null,
     /** Date des horaires affichés (« YYYY-MM-DD », renvoyée par l'API). */
     date: null,
-    /** Méthode de calcul (0-30, défaut 3 = Muslim World League). */
-    method: 3,
+    /** Méthode de calcul (0-30, défaut 21 = Maroc, Ministère des Habous). */
+    method: 21,
     /** École juridique (« standard » | « hanafi »). */
     madhhab: 'standard',
   }),

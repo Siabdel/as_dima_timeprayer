@@ -172,10 +172,12 @@ class TestPrayerTimesEndpoint:
         # Simule l'expiration de la clé principale (la sauvegarde reste valide)
         from django.utils import timezone as dj_tz
 
+        from apps.prayer_times.constants import DEFAULT_CALCULATION_METHOD
+
         key = prayer_cache.build_cache_key(
             latitude=48.8566, longitude=2.3522,
             date_iso=dj_tz.now().strftime("%Y-%m-%d"),
-            method=3, madhhab="standard",
+            method=DEFAULT_CALCULATION_METHOD, madhhab="standard",
         )
         cache.delete(key)
 

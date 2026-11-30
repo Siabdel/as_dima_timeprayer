@@ -40,7 +40,7 @@ const geoError = ref(null);
 /** Formulaire ville/pays révélé sur l'écran d'accueil (aucun lieu défini). */
 const showCityForm = ref(false);
 
-// Méthodes de calcul proposées (contrat API : entier 0-30, défaut 3).
+// Méthodes de calcul proposées (contrat API : entier 0-30, défaut 21 = Maroc).
 
 
 // ---------------------------------------------------------------------------
@@ -77,6 +77,15 @@ const errorMessage = computed(() => {
 // ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
+/**
+ * Utilisateur connecté : le lieu choisi devient le lieu par défaut du compte
+ * (nécessaire aux notifications d'Adhan envoyées par le serveur).
+ */
+function rememberLocationForAccount() {
+  if (!authStore.isAuthenticated || !prayerStore.data) return;
+  preferencesStore.saveDefaultLocation(prayerStore.location, prayerStore.data.timezone);
+}
+
 /** Géolocalisation : demandée UNIQUEMENT au clic sur le bouton. */
 function detectLocation() {
   geoError.value = null;
@@ -93,6 +102,7 @@ function detectLocation() {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
         });
+        rememberLocationForAccount();
       } catch {
         // L'erreur API est déjà exposée par le store.
       }
@@ -115,6 +125,7 @@ async function searchCity() {
       city: manualCity.value.trim(),
       country: manualCountry.value.trim(),
     });
+    rememberLocationForAccount();
   } catch {
     // L'erreur API est déjà exposée par le store.
   }
@@ -167,6 +178,9 @@ onMounted(async () => {
   // 3) Sinon : lieu restauré du localStorage → chargement direct.
   if (prayerStore.location) {
     await refetch();
+    // Compte sans lieu par défaut (lieu choisi avant la connexion) : on le
+    // rattache au compte pour que les notifications puissent partir.
+    rememberLocationForAccount();
   }
 });
 </script>

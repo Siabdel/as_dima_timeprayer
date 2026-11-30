@@ -20,7 +20,9 @@ from django.core.cache import cache
 from django.utils import timezone as dj_timezone
 
 from apps.accounts.models import UserPreference
-from apps.prayer_times.services import cache as prayer_cache
+from apps.prayer_times.constants import DEFAULT_CALCULATION_METHOD
+from apps.prayer_times.services.aladhan import AladhanError
+from apps.prayer_times.services.timings import get_prayer_times
 
 from . import adhan_sounds
 from .models import PrayerNotificationLog, PushSubscription
@@ -284,16 +286,18 @@ def scan_prayer_notifications() -> dict:
 
         date_iso = now_utc.astimezone(tz).strftime("%Y-%m-%d")
 
-        # Horaires du jour — servis depuis le cache Redis (jamais d'appel
-        # Aladhan depuis le scanner) ; si absents, le scan attendra le
-        # prochain passage (la clé sera remplie par une requête utilisateur).
-        key = prayer_cache.build_cache_key(
-            latitude=float(location.latitude), longitude=float(location.longitude),
-            date_iso=date_iso, method=prefs.calculation_method or 3,
-            madhhab=prefs.madhhab,
-        )
-        timings = prayer_cache.get_cached(key)
-        if not timings:
+        # Horaires du jour : cache Redis d'abord ; s'ils manquent (l'utilisateur
+        # n'a pas ouvert l'app aujourd'hui), le scanner les demande lui-même à
+        # Aladhan — un appel par utilisateur et par jour, ensuite mis en cache.
+        try:
+            timings, _stale = get_prayer_times(
+                latitude=float(location.latitude), longitude=float(location.longitude),
+                date_iso=date_iso,
+                method=prefs.calculation_method or DEFAULT_CALCULATION_METHOD,
+                madhhab=prefs.madhhab,
+            )
+        except AladhanError:
+            logger.warning("Scan : horaires indisponibles pour l'utilisateur %s", prefs.user_id)
             continue
 
         now_local = now_utc.astimezone(tz)

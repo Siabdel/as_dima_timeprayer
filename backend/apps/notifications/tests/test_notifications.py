@@ -151,12 +151,13 @@ class TestScanTask:
         L'heure locale du lieu correspond à Dhuhr (fenêtre de scan) → déclenché.
         On patche dj_timezone.now pour figer le temps côté lieu.
         """
+        from apps.prayer_times.constants import DEFAULT_CALCULATION_METHOD
         from apps.prayer_times.services import cache as prayer_cache
 
         # Injecter les horaires dans le cache (le scanner ne lit QUE le cache)
         key = prayer_cache.build_cache_key(
             latitude=48.8566, longitude=2.3522, date_iso="2026-11-17",
-            method=3, madhhab="standard",
+            method=DEFAULT_CALCULATION_METHOD, madhhab="standard",
         )
         prayer_cache.store(key, TIMINGS, 3600)
 
@@ -168,23 +169,47 @@ class TestScanTask:
         assert result["triggered"][0]["prayer"] == "dhuhr"
         mock_delay.assert_called_once_with(user.id, "dhuhr", "2026-11-17")
 
+    @patch("apps.prayer_times.services.aladhan.fetch_prayer_times")
     @patch("apps.notifications.tasks.send_prayer_notification.delay")
-    def test_no_trigger_when_no_timings(self, mock_delay, user, enabled_user_location):
-        """Horaires absents du cache → le scan attend (aucun appel Aladhan)."""
+    def test_no_trigger_when_timings_unavailable(self, mock_delay, mock_fetch, user,
+                                                 enabled_user_location):
+        """Cache vide et Aladhan en panne → aucun déclenchement, pas d'erreur."""
+        from apps.prayer_times.services.aladhan import AladhanError
+
+        mock_fetch.side_effect = AladhanError("panne")
         frozen = datetime(2026, 11, 17, 11, 33, 0, tzinfo=__import__("zoneinfo").ZoneInfo("UTC"))
         with patch("apps.notifications.tasks.dj_timezone.now", return_value=frozen):
             result = scan_prayer_notifications()
         assert result["triggered"] == []
         mock_delay.assert_not_called()
 
+    @patch("apps.prayer_times.services.aladhan.fetch_prayer_times")
+    @patch("apps.notifications.tasks.send_prayer_notification.delay")
+    def test_fetches_timings_when_cache_empty(self, mock_delay, mock_fetch, user,
+                                              enabled_user_location):
+        """
+        L'utilisateur n'a pas ouvert l'app aujourd'hui (cache vide) : le scanner
+        récupère lui-même les horaires, les met en cache et notifie.
+        """
+        mock_fetch.return_value = {**TIMINGS, "timezone": "Europe/Paris"}
+        frozen = datetime(2026, 11, 17, 11, 33, 0, tzinfo=__import__("zoneinfo").ZoneInfo("UTC"))
+        with patch("apps.notifications.tasks.dj_timezone.now", return_value=frozen):
+            result = scan_prayer_notifications()
+            # Deuxième scan : servi depuis le cache, Aladhan n'est pas rappelé.
+            scan_prayer_notifications()
+        assert result["triggered"] == [{"user": user.id, "prayer": "dhuhr"}]
+        mock_delay.assert_called_once_with(user.id, "dhuhr", "2026-11-17")
+        assert mock_fetch.call_count == 1
+
     @patch("apps.notifications.tasks.send_prayer_notification.delay")
     def test_no_trigger_outside_window(self, mock_delay, user, enabled_user_location):
         """12:36 (hors fenêtre) → aucun déclenchement."""
+        from apps.prayer_times.constants import DEFAULT_CALCULATION_METHOD
         from apps.prayer_times.services import cache as prayer_cache
 
         key = prayer_cache.build_cache_key(
             latitude=48.8566, longitude=2.3522, date_iso="2026-11-17",
-            method=3, madhhab="standard",
+            method=DEFAULT_CALCULATION_METHOD, madhhab="standard",
         )
         prayer_cache.store(key, TIMINGS, 3600)
         frozen = datetime(2026, 11, 17, 11, 36, 0, tzinfo=__import__("zoneinfo").ZoneInfo("UTC"))
@@ -195,11 +220,12 @@ class TestScanTask:
     @patch("apps.notifications.tasks.send_prayer_notification.delay")
     def test_dedup_redis(self, mock_delay, user, enabled_user_location):
         """Deux scans consécutifs dans la même fenêtre : un seul déclenchement."""
+        from apps.prayer_times.constants import DEFAULT_CALCULATION_METHOD
         from apps.prayer_times.services import cache as prayer_cache
 
         key = prayer_cache.build_cache_key(
             latitude=48.8566, longitude=2.3522, date_iso="2026-11-17",
-            method=3, madhhab="standard",
+            method=DEFAULT_CALCULATION_METHOD, madhhab="standard",
         )
         prayer_cache.store(key, TIMINGS, 3600)
         frozen = datetime(2026, 11, 17, 11, 33, 0, tzinfo=__import__("zoneinfo").ZoneInfo("UTC"))

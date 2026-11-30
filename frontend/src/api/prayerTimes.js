@@ -8,7 +8,7 @@ import client from './client';
  * @param {Object} params
  *   - { latitude, longitude } OU { city, country }
  *   - date (optionnel, « YYYY-MM-DD », défaut aujourd'hui)
- *   - method (0-30, défaut 3), madhhab (« standard » | « hanafi »)
+ *   - method (0-30, défaut 21 = Maroc), madhhab (« standard » | « hanafi »)
  * @returns {Promise<Object>} réponse du backend (timings, hijri_date, ...)
  */
 export function getPrayerTimes(params = {}) {
