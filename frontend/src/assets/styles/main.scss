@@ -19,7 +19,13 @@
   --pc-bg: #f8f9fa;
   // Couleurs du drapeau marocain (en-tête, écran de démarrage)
   --ma-red: #C1272D;   // texte blanc ≈ 5,9:1 → AA
-  --ma-green: #006233;
+  --ma-green: #006233; // texte blanc ≈ 7,4:1
+  --ma-brass: #C9A14A; // laiton ciselé (lanternes, plateaux) : filet seulement
+  // Rouge → vert en passant par des tons profonds : évite le brun boueux du
+  // mélange direct et garde le texte blanc lisible sur toute la largeur.
+  --ma-gradient: linear-gradient(100deg, #C1272D 0%, #8E1B2A 38%, #0B4A3A 66%, #006233 100%);
+  // Treillis de zellige (khatam, étoile à 8 branches), filigrane blanc.
+  --ma-zellige: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='1'%3E%3Crect x='12' y='12' width='20' height='20'/%3E%3Cpath d='M22 7.9 36.1 22 22 36.1 7.9 22Z'/%3E%3Cpath d='M22 0v7.9M22 36.1V44M0 22h7.9M36.1 22H44'/%3E%3C/g%3E%3C/svg%3E");
 
   // Alignement de la palette Bootstrap sur la marque (boutons, liens actifs)
   --bs-primary: #14746F;
@@ -59,8 +65,27 @@ a {
 // signalé par un soulignement blanc.
 // ---------------------------------------------------------------------------
 .navbar.bg-ma-red {
-  background-color: var(--ma-red);
-  border-bottom: 4px solid var(--ma-green);
+  position: relative;
+  isolation: isolate;
+  background-color: var(--ma-red); // repli
+  background-image: var(--ma-gradient);
+  border-bottom: 2px solid var(--ma-brass);
+
+  // Filigrane de zellige : plus visible côté rouge, s'efface vers le vert
+  // pour laisser respirer les liens de session.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image: var(--ma-zellige);
+    background-size: 44px 44px;
+    background-position: center;
+    opacity: 0.13;
+    -webkit-mask-image: linear-gradient(100deg, #000 0%, rgba(0, 0, 0, 0.55) 60%, rgba(0, 0, 0, 0.25) 100%);
+    mask-image: linear-gradient(100deg, #000 0%, rgba(0, 0, 0, 0.55) 60%, rgba(0, 0, 0, 0.25) 100%);
+    pointer-events: none;
+  }
 
   .nav-link {
     color: #ffffff;
@@ -88,6 +113,16 @@ a {
     &:focus {
       color: #ffffff;
     }
+  }
+
+  // Focus clavier : le contour global (or sombre) disparaît sur le dégradé.
+  .nav-link:focus-visible,
+  .navbar-brand:focus-visible,
+  .navbar-toggler:focus-visible,
+  .btn:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+    box-shadow: none;
   }
 }
 

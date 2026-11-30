@@ -50,7 +50,7 @@ onMounted(() => {
         <router-link class="navbar-brand pc-brand" to="/">
           <img src="/icons/dimatlas-logo.svg" alt="" width="36" height="36" class="me-2" />
           <span class="pc-brand-text">
-            <span class="fw-bold">Salawat</span>
+            <span class="pc-brand-name">Salawat</span>
             <small class="pc-brand-company">DimAtlas Digital Solutions</small>
           </span>
         </router-link>
@@ -150,6 +150,8 @@ onMounted(() => {
 
 <style scoped>
 .pc-brand { display: flex; align-items: center; }
-.pc-brand-text { display: flex; flex-direction: column; line-height: 1.1; }
+.pc-brand-text { display: flex; flex-direction: column; line-height: 1.05; }
+.pc-brand-name { font-family: 'Amiri', serif; font-weight: 700; font-size: 1.55rem; letter-spacing: 0.01em; }
+.pc-brand img { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25)); }
 .pc-brand-company { font-size: 0.72rem; font-weight: 400; letter-spacing: 0.02em; opacity: 0.95; }
 </style>

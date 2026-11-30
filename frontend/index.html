@@ -37,13 +37,18 @@
         position: fixed; inset: 0; z-index: 2000;
         display: flex; flex-direction: column; align-items: center; justify-content: center;
         gap: 0.35rem; padding: 1.5rem; text-align: center;
-        background: #C1272D; color: #fff;
-        border-bottom: 14px solid #006233;
+        color: #fff;
+        background-color: #C1272D;
+        background-image:
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='1' stroke-opacity='0.12'%3E%3Crect x='12' y='12' width='20' height='20'/%3E%3Cpath d='M22 7.9 36.1 22 22 36.1 7.9 22Z'/%3E%3Cpath d='M22 0v7.9M22 36.1V44M0 22h7.9M36.1 22H44'/%3E%3C/g%3E%3C/svg%3E"),
+          linear-gradient(160deg, #C1272D 0%, #8E1B2A 40%, #0B4A3A 68%, #006233 100%);
+        background-size: 44px 44px, cover;
+        border-bottom: 3px solid #C9A14A;
         font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
         transition: opacity 0.4s ease;
       }
       #pc-splash img { width: 96px; height: 96px; margin-bottom: 0.75rem; }
-      #pc-splash .pc-splash-app { font-size: 1.9rem; font-weight: 700; margin: 0; }
+      #pc-splash .pc-splash-app { font-family: 'Amiri', serif; font-size: 2.6rem; font-weight: 700; line-height: 1.1; margin: 0; }
       #pc-splash .pc-splash-sub { font-size: 1rem; opacity: 0.95; margin: 0 0 1rem; }
       #pc-splash .pc-splash-company { font-size: 1.05rem; font-weight: 600; margin: 0; }
       #pc-splash .pc-splash-meta { font-size: 0.85rem; margin: 0; }
