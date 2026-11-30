@@ -5,6 +5,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from './stores/auth';
+import { useFlashStore } from './stores/flash';
 import { useQuranPlayerStore } from './stores/quranPlayer';
 import { initAdhanPushListener } from './services/adhanAudio';
 import { initPwaInstall } from './services/pwaInstall';
@@ -13,6 +14,7 @@ import AudioPlayer from './components/AudioPlayer.vue';
 
 const router = useRouter();
 const auth = useAuthStore();
+const flash = useFlashStore();
 const quranPlayer = useQuranPlayerStore();
 
 const currentYear = new Date().getFullYear();
@@ -124,6 +126,16 @@ onMounted(() => {
 
     <!-- Contenu des pages -->
     <main class="container py-4 flex-grow-1">
+      <!-- Confirmation d'une action (ex. compte créé) : annoncée aux lecteurs d'écran -->
+      <div
+        v-if="flash.message"
+        class="alert d-flex align-items-start gap-2"
+        :class="`alert-${flash.message.type}`"
+        role="status"
+      >
+        <span class="flex-grow-1">{{ flash.message.text }}</span>
+        <button type="button" class="btn-close" aria-label="Fermer" @click="flash.clear()"></button>
+      </div>
       <InstallPrompt />
       <router-view />
     </main>

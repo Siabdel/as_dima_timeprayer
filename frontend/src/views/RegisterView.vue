@@ -4,9 +4,11 @@
 import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
+import { useFlashStore } from '../stores/flash';
 
 const router = useRouter();
 const auth = useAuthStore();
+const flash = useFlashStore();
 
 const form = reactive({
   email: '',
@@ -47,6 +49,9 @@ async function handleSubmit() {
   globalError.value = '';
   try {
     await auth.register({ ...form });
+    flash.show(
+      'Compte créé : vous êtes connecté. Choisissez votre lieu, puis activez les notifications dans Réglages.'
+    );
     router.push('/');
   } catch (error) {
     const data = error?.response?.data;

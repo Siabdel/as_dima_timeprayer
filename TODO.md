@@ -1,12 +1,12 @@
 # TODO
 
 ## Bugs et demandes signalés (2026-11-30)
-- [ ] **Bug 1 — Inscription :** après la création d'un compte, aucun message ne confirme que l'enregistrement a réussi.
+- [x] **Bug 1 — Inscription** (corrigé 2026-11-30, **non déployé** : message « Compte créé : vous êtes connecté… » en haut de page) : après la création d'un compte, aucun message ne confirme que l'enregistrement a réussi.
 - [ ] **Bug 2 — Calendrier :** en ouvrant le calendrier, l'app redemande de définir la localisation (elle devrait reprendre celle déjà choisie).
 - [ ] **Bug 3 — Notifications :** à l'heure de la prière, aucune notification et aucun Adhan.
   Corrigé et **déployé le 2026-11-30** (commit 6abec1e) : le lieu choisi n'était jamais enregistré sur le compte (aucune API, `default_location` renvoyé comme identifiant), donc le scanner ignorait tout le monde ; le scanner ne notifiait aussi que si l'utilisateur avait ouvert l'app le jour même (horaires lus seulement dans le cache). Reste à tester sur téléphone : se connecter, choisir son lieu, activer les notifications, attendre la prière suivante.
 - [ ] **VPS : ancienne pile Docker `dimatimeprayer`** (lancée depuis `/opt/salawat` sans le nom `dimatimeprayer-prod`) : `beat` et `worker` redémarrent en boucle (`PermissionError`), `db` et `redis` tournent pour rien. À arrêter et supprimer après vérification de sa base (décision de l'utilisateur).
-- [ ] **Bug 4 — iPhone :** le message d'installation n'apparaît pas, l'icône n'est pas installée et l'app n'apparaît pas dans la liste des apps (sur iOS, l'installation passe par Safari → Partager → « Sur l'écran d'accueil » ; prévoir un guide affiché aux utilisateurs iPhone).
+- [ ] **Bug 4 — iPhone** (partiellement traité 2026-11-30, **non déployé** : consignes adaptées selon le navigateur, Safari / Chrome / navigateur intégré de WhatsApp ou Instagram ; **à tester sur un vrai iPhone**) : le message d'installation n'apparaît pas, l'icône n'est pas installée et l'app n'apparaît pas dans la liste des apps (sur iOS, l'installation passe par Safari → Partager → « Sur l'écran d'accueil » ; prévoir un guide affiché aux utilisateurs iPhone).
 - [ ] **Demande 6 — Données liées au compte** (revue du 2026-11-30) : ces données ne sont que dans le navigateur (`localStorage`) et sont perdues en changeant d'appareil ou de navigateur :
   - statut des sourates, lecture et Hifz (`pc_surah_status`) ;
   - récitateurs favoris (`pc_fav_reciters`) ;
@@ -16,6 +16,8 @@
   Déjà sur le compte : notifications, sons d'Adhan, méthode de calcul, madhhab, rappels Ramadan, lieu par défaut (depuis le correctif du bug 3).
 - [x] **Demande 5 — Identité visuelle** (déployé 2026-11-30) : en-tête rouge du drapeau avec liseré vert, logo provisoire (`public/icons/dimatlas-logo.svg`, étoile verte), « DimAtlas Digital Solutions » ; pied de page « © DimAtlas Digital Solutions · dimatlas.com · Auteur : Abdelaziz Sadquaoui » ; écran de démarrage rouge et vert (1,2 s, une fois par session, dans `index.html`).
 - [ ] Remplacer le logo provisoire par le logo définitif de DimAtlas s'il en existe un. Les icônes de l'app (écran d'accueil du téléphone) restent celles de Salawat.
+
+- [ ] Réglages : aucune section « Installer l'application » ; après « Plus tard » la bannière disparaît 7 jours sans autre moyen de la rouvrir.
 
 ## À vérifier (non testé dans un navigateur)
 - [ ] Suivi verset/mot : tester avec plusieurs récitateurs (certains n'ont peut-être pas de `timestamps`/`segments`).

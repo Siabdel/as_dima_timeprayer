@@ -18,11 +18,30 @@ export const installState = reactive({
   canPrompt: false,
   /** iPhone / iPad : installation manuelle via le menu Partager de Safari. */
   isIos: false,
+  /**
+   * Navigateur iOS : « safari » (installation possible), « inapp » (navigateur
+   * intégré de WhatsApp, Instagram, Facebook… : aucune installation possible,
+   * il faut ouvrir le lien dans Safari) ou « other » (Chrome, Firefox, Edge
+   * sur iOS : installation possible via le menu Partager, iOS 16.4 et plus).
+   */
+  iosBrowser: 'safari',
   /** L'app tourne déjà installée. */
   isStandalone: false,
   /** Bannière masquée par l'utilisateur (pendant 7 jours). */
   dismissed: false,
 });
+
+function detectIosBrowser(ua) {
+  // Navigateurs intégrés aux applications (pas de « Sur l'écran d'accueil »).
+  if (/FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Snapchat|TikTok|Twitter|LinkedInApp|GSA\//i.test(ua)) {
+    return 'inapp';
+  }
+  // Autres navigateurs iOS : Chrome, Firefox, Edge, Opera, Brave, DuckDuckGo.
+  if (/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|Brave/i.test(ua)) return 'other';
+  // WebView sans le jeton « Safari » (ex. WhatsApp) : navigateur intégré.
+  if (!/Safari\//i.test(ua)) return 'inapp';
+  return 'safari';
+}
 
 function detect() {
   const ua = navigator.userAgent || '';
@@ -31,6 +50,7 @@ function detect() {
     // iPadOS se présente comme un Mac tactile
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   installState.isIos = ios;
+  installState.iosBrowser = detectIosBrowser(ua);
   installState.isStandalone =
     window.matchMedia?.('(display-mode: standalone)')?.matches === true ||
     navigator.standalone === true;

@@ -6,6 +6,7 @@ import { installState, installAvailable, promptInstall, dismissInstall } from '.
 
 const visible = computed(() => installAvailable() && !installState.dismissed);
 const showIosSteps = computed(() => installState.isIos && !installState.canPrompt);
+const openInSafari = computed(() => showIosSteps.value && installState.iosBrowser === 'inapp');
 
 async function install() {
   const result = await promptInstall();
@@ -22,10 +23,25 @@ async function install() {
       <p v-if="!showIosSteps" class="small mb-2">
         Accès direct depuis l'écran d'accueil, plein écran et rappels de prière.
       </p>
-      <p v-else class="small mb-2">
-        Dans Safari, touchez <i class="bi bi-box-arrow-up" aria-hidden="true"></i>
-        <strong>Partager</strong>, puis <strong>« Sur l'écran d'accueil »</strong>.
+      <p v-else-if="openInSafari" class="small mb-2">
+        Ce navigateur intégré ne permet pas d'installer l'application. Touchez le menu
+        <strong>⋯</strong> (ou l'icône boussole), puis <strong>« Ouvrir dans Safari »</strong> ;
+        vous pourrez ensuite l'installer.
       </p>
+      <template v-else>
+        <ol class="small mb-2 ps-3">
+          <li>
+            Touchez <i class="bi bi-box-arrow-up" aria-hidden="true"></i>
+            <strong>Partager</strong> (en bas de Safari, ou en haut selon le navigateur).
+          </li>
+          <li>Faites défiler, puis touchez <strong>« Sur l'écran d'accueil »</strong>.</li>
+          <li>Touchez <strong>Ajouter</strong>, puis ouvrez Salawat depuis son icône.</li>
+        </ol>
+        <p class="small mb-2">
+          Les rappels de prière sur iPhone ne fonctionnent qu'avec l'application installée
+          (iOS 16.4 ou plus récent).
+        </p>
+      </template>
       <div class="d-flex gap-2">
         <button v-if="!showIosSteps" type="button" class="btn btn-sm btn-pc-green" @click="install">
           <i class="bi bi-download me-1" aria-hidden="true"></i>Installer
