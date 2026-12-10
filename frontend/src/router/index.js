@@ -1,6 +1,5 @@
 // Configuration du routeur (Vue Router 4, mode history).
 import { createRouter, createWebHistory } from 'vue-router';
-import { useAuthStore } from '../stores/auth';
 
 import PrayerTimesView from '../views/PrayerTimesView.vue';
 import QuranView from '../views/QuranView.vue';
@@ -10,8 +9,6 @@ import CalendarView from '../views/CalendarView.vue';
 import RamadanView from '../views/RamadanView.vue';
 import LibraryView from '../views/LibraryView.vue';
 import SettingsView from '../views/SettingsView.vue';
-import LoginView from '../views/LoginView.vue';
-import RegisterView from '../views/RegisterView.vue';
 
 const routes = [
   { path: '/', name: 'prayer-times', component: PrayerTimesView },
@@ -29,21 +26,11 @@ const routes = [
     path: '/settings',
     name: 'settings',
     component: SettingsView,
-    // Ouverte à tous : les sections locales (lieu, récitateur, cache audio)
-    // fonctionnent sans compte ; le reste est réservé aux comptes.
   },
-  {
-    path: '/login',
-    name: 'login',
-    component: LoginView,
-    meta: { guestOnly: true },
-  },
-  {
-    path: '/register',
-    name: 'register',
-    component: RegisterView,
-    meta: { guestOnly: true },
-  },
+  // Plus de connexion ni d'inscription : chaque appareil a son compte
+  // anonyme. Les anciens liens ramènent à l'accueil.
+  { path: '/login', redirect: '/' },
+  { path: '/register', redirect: '/' },
   // Route inconnue : retour à l'accueil
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ];
@@ -51,21 +38,6 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
-});
-
-// Garde global :
-//  - requiresAuth : non connecté → page de connexion avec mémorisation de la cible ;
-//  - guestOnly : déjà connecté → retour à l'accueil.
-router.beforeEach((to) => {
-  const auth = useAuthStore();
-
-  if (to.meta.requiresAuth && !auth.isAuthenticated) {
-    return { name: 'login', query: { redirect: to.fullPath } };
-  }
-  if (to.meta.guestOnly && auth.isAuthenticated) {
-    return '/';
-  }
-  return true;
 });
 
 export default router;

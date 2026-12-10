@@ -2,9 +2,7 @@
 // Composant racine : navbar Bootstrap, zone de contenu (router-view) et footer sobre.
 // Le lecteur audio du Coran est monté ICI (une seule fois, jamais démonté en
 // naviguant) : l'état vit dans le store Pinia « quranPlayer ».
-import { computed, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
-import { useAuthStore } from './stores/auth';
+import { onMounted, ref } from 'vue';
 import { useFlashStore } from './stores/flash';
 import { useQuranPlayerStore } from './stores/quranPlayer';
 import { initAdhanPushListener } from './services/adhanAudio';
@@ -12,21 +10,10 @@ import { initPwaInstall } from './services/pwaInstall';
 import InstallPrompt from './components/InstallPrompt.vue';
 import AudioPlayer from './components/AudioPlayer.vue';
 
-const router = useRouter();
-const auth = useAuthStore();
 const flash = useFlashStore();
 const quranPlayer = useQuranPlayerStore();
 
 const currentYear = new Date().getFullYear();
-
-// Vrai si des tokens sont présents (session considérée active).
-const isAuthenticated = computed(() => auth.isAuthenticated);
-
-// Déconnexion : purge du store puis retour à la page de connexion.
-function handleLogout() {
-  auth.logout();
-  router.push({ name: 'login' });
-}
 
 // Élément <audio> unique de l'application : rendu au niveau racine, il
 // persiste en naviguant. Le store s'y attache une fois au montage.
@@ -91,34 +78,10 @@ onMounted(() => {
             <li class="nav-item">
               <router-link class="nav-link" to="/library">Douâa &amp; Hadiths</router-link>
             </li>
-            <!-- Réglages : toujours visible (redirige vers la connexion si besoin) -->
+            <!-- Réglages : toujours visible (compte de l'appareil, sans connexion) -->
             <li class="nav-item">
               <router-link class="nav-link" to="/settings">Réglages</router-link>
             </li>
-          </ul>
-
-          <!-- Zone de session -->
-          <ul class="navbar-nav align-items-xl-center">
-            <template v-if="!isAuthenticated">
-              <li class="nav-item">
-                <router-link class="nav-link" to="/login">Connexion</router-link>
-              </li>
-              <li class="nav-item">
-                <router-link class="nav-link" to="/register">Inscription</router-link>
-              </li>
-            </template>
-            <template v-else>
-              <li class="nav-item">
-                <span class="navbar-text pc-nav-email me-xl-2" :title="auth.user?.email">
-                  {{ auth.user?.email }}
-                </span>
-              </li>
-              <li class="nav-item mt-2 mt-xl-0">
-                <button class="btn btn-outline-light btn-sm" type="button" @click="handleLogout">
-                  Déconnexion
-                </button>
-              </li>
-            </template>
           </ul>
         </div>
       </div>
@@ -126,7 +89,7 @@ onMounted(() => {
 
     <!-- Contenu des pages -->
     <main class="container py-4 flex-grow-1">
-      <!-- Confirmation d'une action (ex. compte créé) : annoncée aux lecteurs d'écran -->
+      <!-- Confirmation d'une action : annoncée aux lecteurs d'écran -->
       <div
         v-if="flash.message"
         class="alert d-flex align-items-start gap-2"

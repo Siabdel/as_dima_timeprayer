@@ -9,6 +9,7 @@ import './assets/styles/main.scss';
 
 import App from './App.vue';
 import router from './router';
+import { useAuthStore } from './stores/auth';
 
 // JavaScript de Bootstrap (collapse de la navbar, etc.) — bundle Popper inclus.
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
@@ -19,7 +20,22 @@ const app = createApp(App);
 app.use(createPinia());
 app.use(router);
 
-app.mount('#app');
+// Session de l'appareil (aucune connexion demandée) :
+//  - premier lancement : on attend le compte anonyme avant de monter l'app,
+//    pour que les pages chargent tout de suite les réglages du compte —
+//    au plus quelques secondes, l'app reste utilisable hors ligne ;
+//  - lancements suivants : montage immédiat, renouvellement en arrière-plan.
+async function start() {
+  const auth = useAuthStore();
+  const session = auth.ensureSession().catch(() => null);
+  if (!auth.isAuthenticated) {
+    await Promise.race([session, new Promise((resolve) => setTimeout(resolve, 5000))]);
+  }
 
-// Écran de démarrage (index.html) : masqué une fois l'application montée.
-window.__pcHideSplash?.();
+  app.mount('#app');
+
+  // Écran de démarrage (index.html) : masqué une fois l'application montée.
+  window.__pcHideSplash?.();
+}
+
+start();

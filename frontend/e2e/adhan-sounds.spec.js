@@ -4,13 +4,10 @@
  * de la préférence (PUT /auth/preferences/), aperçu audio (bouton Écouter).
  */
 import { test, expect } from '@playwright/test';
-import { createUser, loginViaUI } from './helpers.js';
 
 test.describe('Son de l\'Adhan', () => {
-  test('afficher le catalogue des 3 réciteurs dans les réglages', async ({ page, request }) => {
-    const { email, password } = await createUser(request);
-    await loginViaUI(page, email, password);
-
+  test('afficher le catalogue des 3 réciteurs dans les réglages', async ({ page }) => {
+    // Pas de connexion : l'appareil reçoit son compte anonyme au chargement.
     await page.goto('/settings');
     await expect(page.getByRole('heading', { name: "Son de l'Adhan" })).toBeVisible();
 
@@ -26,10 +23,8 @@ test.describe('Son de l\'Adhan', () => {
     }
   });
 
-  test('sélectionner un son et persister la préférence', async ({ page, request }) => {
-    const { email, password } = await createUser(request);
-    await loginViaUI(page, email, password);
-
+  test('sélectionner un son et persister la préférence', async ({ page }) => {
+    // Pas de connexion : l'appareil reçoit son compte anonyme au chargement.
     await page.goto('/settings');
 
     // Sélectionne Alafasy via le bouton radio.
@@ -43,10 +38,8 @@ test.describe('Son de l\'Adhan', () => {
     await expect(page.locator('#adhan-sound-alafasy')).toBeChecked();
   });
 
-  test('lancer et arrêter l\'aperçu audio', async ({ page, request }) => {
-    const { email, password } = await createUser(request);
-    await loginViaUI(page, email, password);
-
+  test('lancer et arrêter l\'aperçu audio', async ({ page }) => {
+    // Pas de connexion : l'appareil reçoit son compte anonyme au chargement.
     await page.goto('/settings');
     await expect(page.getByRole('heading', { name: "Son de l'Adhan" })).toBeVisible();
 

@@ -14,7 +14,6 @@
 // gérés depuis la page « Horaires de prière » (hors périmètre ici).
 // ===========================================================================
 import { ref, reactive, computed, onMounted } from 'vue';
-import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { usePreferencesStore } from '../stores/preferences';
 import { getSubscriptionStatus } from '../api/tools';
@@ -37,7 +36,6 @@ import {
   setAdhanAudioStateListener,
 } from '../services/adhanAudio';
 
-const router = useRouter();
 const auth = useAuthStore();
 const preferences = usePreferencesStore();
 
@@ -355,13 +353,6 @@ async function onSendTest() {
 // Montage : profil, préférences, état push
 // ---------------------------------------------------------------------------
 onMounted(async () => {
-  if (auth.isAuthenticated && !auth.user) {
-    try {
-      await auth.fetchMe();
-    } catch {
-      // Échec silencieux (token expiré, réseau...) — l'état reste affiché.
-    }
-  }
   if (auth.isAuthenticated) {
     try {
       const preference = await preferences.fetch();
@@ -389,10 +380,17 @@ onMounted(async () => {
 /** Charge l'état des interrupteurs ? (préférences disponibles) */
 const canEditNotifications = computed(() => notifLoaded.value && !notifSaving.value);
 
-// Déconnexion puis retour à la page de connexion.
-function handleLogout() {
-  auth.logout();
-  router.push({ name: 'login' });
+// Session impossible au démarrage (hors ligne) : nouvel essai à la demande,
+// puis rechargement de la page pour charger les réglages du compte.
+const retrying = ref(false);
+async function retrySession() {
+  retrying.value = true;
+  try {
+    await auth.ensureSession();
+    window.location.reload();
+  } catch {
+    retrying.value = false;
+  }
 }
 </script>
 
@@ -410,36 +408,19 @@ function handleLogout() {
       <!-- Calcul des horaires (méthode + école juridique) -->
       <CalcSettingsCard />
 
-      <!-- Invité : les réglages liés au compte demandent une connexion -->
-      <div v-if="!auth.isAuthenticated" class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2" role="note">
+      <!-- Session de l'appareil pas encore ouverte (hors ligne, serveur injoignable) -->
+      <div v-if="!auth.isAuthenticated" class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2" role="note">
         <span>
-          <i class="bi bi-person me-1" aria-hidden="true"></i>
-          Connectez-vous pour enregistrer vos préférences, recevoir les rappels
-          d'Adhan et régler le calcul des horaires, le fuseau et la langue.
+          <i class="bi bi-wifi-off me-1" aria-hidden="true"></i>
+          Serveur injoignable : les rappels d'Adhan et la sauvegarde des
+          préférences seront disponibles dès le retour de la connexion.
         </span>
-        <router-link class="btn btn-sm btn-pc-green" :to="{ name: 'login', query: { redirect: '/settings' } }">
-          Connexion
-        </router-link>
+        <button class="btn btn-sm btn-outline-secondary" type="button" :disabled="retrying" @click="retrySession">
+          Réessayer
+        </button>
       </div>
 
       <template v-if="auth.isAuthenticated">
-      <!-- Carte profil -->
-      <div class="card shadow-sm mb-4">
-        <div class="card-body p-4">
-          <h2 class="h6 text-uppercase text-muted mb-3">Profil</h2>
-          <dl class="row mb-0">
-            <dt class="col-sm-3">E-mail</dt>
-            <dd class="col-sm-9 mb-2">{{ auth.user?.email || '—' }}</dd>
-
-            <dt class="col-sm-3">Prénom</dt>
-            <dd class="col-sm-9 mb-2">{{ auth.user?.first_name || '—' }}</dd>
-
-            <dt class="col-sm-3">Nom</dt>
-            <dd class="col-sm-9 mb-0">{{ auth.user?.last_name || '—' }}</dd>
-          </dl>
-        </div>
-      </div>
-
       <!-- ===================== Préférences de notification ===================== -->
       <div class="card shadow-sm mb-4">
         <div class="card-body p-4">
@@ -769,18 +750,6 @@ function handleLogout() {
         </div>
       </div>
 
-      <!-- Déconnexion -->
-      <div class="card shadow-sm">
-        <div class="card-body p-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <p class="mb-0 text-muted small">
-            Vous pouvez vous déconnecter de cet appareil à tout moment.
-          </p>
-          <button class="btn btn-outline-danger" type="button" @click="handleLogout">
-            <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>
-            Déconnexion
-          </button>
-        </div>
-      </div>
       </template>
     </div>
   </div>

@@ -161,3 +161,37 @@ class UserPreference(models.Model):
         if not self.notifications_enabled:
             return False
         return bool(getattr(self, prayer_name, False))
+
+
+class Device(models.Model):
+    """
+    Appareil anonyme : remplace l'inscription pour le grand public.
+
+    Au premier lancement, l'application obtient un compte sans e-mail réel
+    (« device-<uuid>@device.local ») et un secret aléatoire qu'elle garde
+    dans le navigateur. Ce secret lui permet ensuite de récupérer des jetons
+    JWT sans jamais demander d'identifiants. Seule son empreinte SHA-256 est
+    stockée : une fuite de la base ne permet pas d'usurper un appareil.
+    Seuls les comptes d'administration (is_staff) ont un mot de passe.
+    """
+
+    EMAIL_DOMAIN = "device.local"
+
+    user = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="devices",
+        verbose_name=_("utilisateur"),
+    )
+    secret_hash = models.CharField(_("empreinte du secret"), max_length=64, unique=True)
+    user_agent = models.CharField(_("navigateur"), max_length=300, blank=True)
+    created_at = models.DateTimeField(_("créé le"), auto_now_add=True)
+    last_seen_at = models.DateTimeField(_("vu le"), auto_now=True)
+
+    class Meta:
+        verbose_name = _("appareil")
+        verbose_name_plural = _("appareils")
+        ordering = ["-last_seen_at"]
+
+    def __str__(self) -> str:
+        return f"{self.user.email} — {self.user_agent[:40]}"

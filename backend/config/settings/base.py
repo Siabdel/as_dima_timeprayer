@@ -146,7 +146,7 @@ REST_FRAMEWORK = {
         # (100/h était atteint en quelques minutes). Surchargeable par env.
         "anon": os.environ.get("THROTTLE_ANON", "1500/hour"),
         "user": os.environ.get("THROTTLE_USER", "5000/hour"),
-        "register": "5/hour",
+        "device": os.environ.get("THROTTLE_DEVICE", "30/hour"),
         "notification_test": "10/hour",
     },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
@@ -219,7 +219,17 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 300.0,  # secondes
         "options": {"queue": "default"},
     },
+    # Comptes anonymes (un par appareil) abandonnés : une fois par jour.
+    "purge-inactive-devices": {
+        "task": "apps.accounts.tasks.purge_inactive_devices",
+        "schedule": 86400.0,
+        "options": {"queue": "default"},
+    },
 }
+
+# Au-delà de ce nombre de jours sans ouverture de l'application, le compte
+# anonyme d'un appareil est supprimé (voir apps.accounts.tasks).
+DEVICE_INACTIVE_DAYS = int(os.environ.get("DEVICE_INACTIVE_DAYS", "365"))
 
 # ---------------------------------------------------------------------------
 # APIs externes — clés jamais exposées au frontend

@@ -1,7 +1,9 @@
-// Store Pinia « auth » : session utilisateur (profil + tokens JWT).
+// Store Pinia « auth » : session de l'appareil (jetons JWT).
+// Pas d'inscription ni de connexion pour le grand public : chaque appareil
+// reçoit un compte anonyme au premier lancement (voir api/client.js).
 import { defineStore } from 'pinia';
 import * as authApi from '../api/auth';
-import { getTokens, setTokens, clearTokens } from '../api/client';
+import { getTokens, deviceSession } from '../api/client';
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -10,53 +12,35 @@ export const useAuthStore = defineStore('auth', {
   }),
 
   getters: {
-    /** Vrai si un access token est présent (session considérée active). */
+    /** Vrai si l'appareil a une session (jetons présents). */
     isAuthenticated: (state) => Boolean(state.tokens?.access),
   },
 
   actions: {
     /**
-     * Connexion : récupère les tokens, les persiste, puis charge le profil.
-     * @param {string} email
-     * @param {string} password
+     * Ouvre ou renouvelle la session de l'appareil, sans rien demander à
+     * l'utilisateur. Rejette si le serveur est injoignable (hors ligne) :
+     * l'application reste utilisable avec ses réglages locaux.
      */
-    async login(email, password) {
-      const tokens = await authApi.login(email, password);
-      setTokens(tokens);
-      this.tokens = tokens;
-      await this.fetchMe();
-      return this.user;
+    async ensureSession() {
+      this.tokens = await deviceSession();
+      return this.tokens;
     },
 
-    /**
-     * Inscription puis connexion automatique avec les mêmes identifiants.
-     * @param {{ email: string, password: string, password2: string,
-     *           first_name?: string, last_name?: string }} payload
-     */
-    async register(payload) {
-      await authApi.register(payload);
-      return this.login(payload.email, payload.password);
-    },
-
-    /** Charge (ou recharge) le profil de l'utilisateur connecté. */
+    /** Charge (ou recharge) le profil de l'appareil. */
     async fetchMe() {
       this.user = await authApi.me();
       return this.user;
     },
-
-    /** Déconnexion : purge des tokens et du profil. */
-    logout() {
-      clearTokens();
-      this.tokens = null;
-      this.user = null;
-    },
   },
 });
 
-// Écoute l'événement global « auth:logout » émis par l'intercepteur Axios
-// quand le refresh token n'est plus utilisable : on aligne l'état du store.
-// Enregistré une seule fois, au niveau du module du store.
+// Synchronise le store avec l'intercepteur Axios : session rouverte
+// automatiquement (auth:session) ou impossible (auth:logout).
 if (typeof window !== 'undefined') {
+  window.addEventListener('auth:session', () => {
+    useAuthStore().tokens = getTokens();
+  });
   window.addEventListener('auth:logout', () => {
     const auth = useAuthStore();
     auth.tokens = null;

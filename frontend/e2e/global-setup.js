@@ -1,7 +1,7 @@
 /**
  * Setup global Playwright : purge les compteurs de throttle Redis avant la
- * suite E2E. En développement, le backend applique un throttle « register »
- * (5/h par IP) qui serait épuisé dès la 2e exécution des tests.
+ * suite E2E. Chaque test crée un appareil anonyme : le throttle « device »
+ * (par IP) serait épuisé après quelques exécutions de la suite.
  *
  * Si Docker n'est pas disponible (ou sans stack en cours), l'étape est
  * ignorée silencieusement : les tests s'exécutent quand même.

@@ -171,7 +171,7 @@ export async function requestPermissionAndSubscribe() {
     }
     throw new PushError(
       'server_error',
-      "L'enregistrement de l'abonnement a échoué côté serveur. Connectez-vous puis réessayez."
+      "L'enregistrement de l'abonnement a échoué côté serveur. Vérifiez votre connexion Internet puis réessayez."
     );
   }
 

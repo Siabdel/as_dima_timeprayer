@@ -6,70 +6,120 @@ from django.urls import reverse
 
 pytestmark = pytest.mark.django_db
 
-REGISTER_URL = "/api/v1/auth/register/"
+DEVICE_URL = "/api/v1/auth/device/"
 TOKEN_URL = "/api/v1/auth/token/"
 REFRESH_URL = "/api/v1/auth/token/refresh/"
 ME_URL = "/api/v1/auth/me/"
 PREFS_URL = "/api/v1/auth/preferences/"
 
-VALID_REGISTER = {
-    "email": "ali@example.com",
-    "password": "UnMotDePasseSolide1!",
-    "password2": "UnMotDePasseSolide1!",
-    "first_name": "Ali",
-    "last_name": "Ben Salah",
-}
 
+class TestDevice:
+    """Compte anonyme par appareil : plus d'inscription pour le grand public."""
 
-class TestRegister:
-    def test_register_creates_user(self, api_client):
-        resp = api_client.post(REGISTER_URL, VALID_REGISTER, format="json")
+    def test_new_device_creates_anonymous_account(self, api_client):
+        from apps.accounts.models import Device, User
+
+        resp = api_client.post(DEVICE_URL, {}, format="json")
         assert resp.status_code == 201, resp.data
-        assert resp.data["email"] == "ali@example.com"
+        assert {"device_secret", "access", "refresh"} <= set(resp.data)
+        user = User.objects.get()
+        assert user.email.endswith("@device.local")
+        assert not user.has_usable_password()
+        assert not user.is_staff
+        # Seule l'empreinte est stockée, jamais le secret lui-même.
+        assert Device.objects.get().secret_hash != resp.data["device_secret"]
+
+    def test_tokens_work_on_protected_endpoints(self, api_client):
+        access = api_client.post(DEVICE_URL, {}, format="json").data["access"]
+        api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        assert api_client.get(PREFS_URL).status_code == 200
+
+    def test_secret_reconnects_same_account(self, api_client):
         from apps.accounts.models import User
-        assert User.objects.filter(email="ali@example.com").exists()
 
-    def test_register_password_mismatch(self, api_client):
-        payload = {**VALID_REGISTER, "password2": "AutreMotDePasse1!"}
-        resp = api_client.post(REGISTER_URL, payload, format="json")
-        assert resp.status_code == 400
-        assert resp.data["error"]["code"] == "validation_error"
-        assert "password2" in resp.data["error"]["details"]
+        secret = api_client.post(DEVICE_URL, {}, format="json").data["device_secret"]
+        resp = api_client.post(DEVICE_URL, {"device_secret": secret}, format="json")
+        assert resp.status_code == 200
+        assert "access" in resp.data and "device_secret" not in resp.data
+        assert User.objects.count() == 1
 
-    def test_register_duplicate_email(self, api_client, user):
-        payload = {**VALID_REGISTER, "email": user.email}
-        resp = api_client.post(REGISTER_URL, payload, format="json")
-        assert resp.status_code == 400
+    def test_unknown_secret_rejected(self, api_client):
+        resp = api_client.post(DEVICE_URL, {"device_secret": "inconnu"}, format="json")
+        assert resp.status_code == 401
+        assert resp.data["error"]["code"] == "unauthorized"
 
-    def test_register_weak_password(self, api_client):
-        payload = {**VALID_REGISTER, "password": "123", "password2": "123"}
-        resp = api_client.post(REGISTER_URL, payload, format="json")
-        assert resp.status_code == 400
+    def test_existing_email_account_is_adopted(self, auth_client, user):
+        """Un ancien compte e-mail garde ses données en passant à l'appareil."""
+        from apps.accounts.models import User
+
+        resp = auth_client.post(DEVICE_URL, {}, format="json")
+        assert resp.status_code == 201
+        assert User.objects.count() == 1
+        assert user.devices.count() == 1
+
+    def test_staff_session_never_bound_to_device(self, api_client, django_user_model):
+        admin = django_user_model.objects.create_superuser(
+            email="admin@example.com", password="UnMotDePasseSolide1!"
+        )
+        api_client.force_authenticate(admin)
+        resp = api_client.post(DEVICE_URL, {}, format="json")
+        assert resp.status_code == 201
+        assert not admin.devices.exists()
+
+    def test_purge_inactive_devices(self, api_client, user):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.accounts.models import Device, User
+        from apps.accounts.tasks import purge_inactive_devices
+
+        api_client.post(DEVICE_URL, {}, format="json")
+        api_client.post(DEVICE_URL, {}, format="json")
+        old, recent = Device.objects.order_by("id")
+        Device.objects.filter(pk=old.pk).update(
+            last_seen_at=timezone.now() - timedelta(days=400)
+        )
+        purge_inactive_devices()
+        assert not User.objects.filter(pk=old.user_id).exists()
+        assert User.objects.filter(pk=recent.user_id).exists()
+        assert User.objects.filter(pk=user.pk).exists()  # compte e-mail intact
 
 
 class TestToken:
-    def test_login_returns_tokens(self, api_client, user):
+    """La connexion par mot de passe est réservée aux administrateurs."""
+
+    PASSWORD = "UnMotDePasseSolide1!"
+
+    @pytest.fixture
+    def admin(self, django_user_model):
+        return django_user_model.objects.create_superuser(
+            email="admin@example.com", password=self.PASSWORD
+        )
+
+    def test_admin_login_returns_tokens(self, api_client, admin):
         resp = api_client.post(
-            TOKEN_URL, {"email": user.email, "password": "UnMotDePasseSolide1!"},
-            format="json",
+            TOKEN_URL, {"email": admin.email, "password": self.PASSWORD}, format="json",
         )
         assert resp.status_code == 200
         assert "access" in resp.data and "refresh" in resp.data
 
-    def test_login_wrong_password(self, api_client, user):
+    def test_non_admin_login_refused(self, api_client, user):
         resp = api_client.post(
-            TOKEN_URL, {"email": user.email, "password": "MauvaisMot1!"},
-            format="json",
+            TOKEN_URL, {"email": user.email, "password": self.PASSWORD}, format="json",
+        )
+        assert resp.status_code == 401
+
+    def test_login_wrong_password(self, api_client, admin):
+        resp = api_client.post(
+            TOKEN_URL, {"email": admin.email, "password": "MauvaisMot1!"}, format="json",
         )
         assert resp.status_code == 401
         # Format d'erreur normalisé {"error": {code, message}}
         assert resp.data["error"]["code"] == "unauthorized"
 
-    def test_refresh_returns_new_access(self, api_client, user):
-        tokens = api_client.post(
-            TOKEN_URL, {"email": user.email, "password": "UnMotDePasseSolide1!"},
-            format="json",
-        ).data
+    def test_refresh_returns_new_access(self, api_client):
+        tokens = api_client.post(DEVICE_URL, {}, format="json").data
         resp = api_client.post(REFRESH_URL, {"refresh": tokens["refresh"]}, format="json")
         assert resp.status_code == 200
         assert "access" in resp.data

@@ -1,93 +1,54 @@
 /**
- * Tests E2E — Authentification (étape 1).
- * Couvre : inscription via l'UI, connexion, déconnexion, garde de route
- * protégée, et les erreurs de connexion.
+ * Tests E2E — Compte par appareil (aucune connexion demandée).
+ * Couvre : session ouverte automatiquement au premier lancement, même compte
+ * après rechargement, disparition des pages de connexion et d'inscription,
+ * connexion par mot de passe refusée aux comptes non administrateurs.
  */
 import { test, expect } from '@playwright/test';
-import { createUser } from './helpers.js';
+import { API_BASE_URL } from './config.js';
+import { createDevice } from './helpers.js';
 
-test.describe('Authentification', () => {
-  test("s'inscrire puis être connecté et redirigé vers l'accueil", async ({ page }) => {
-    // Compte unique par exécution pour éviter les collisions d'e-mail.
-    const email = `e2e-ui-${Date.now()}@test.local`;
-    const password = 'UnMotDePasseSolide1!';
+const readSession = (page) =>
+  page.evaluate(() => ({
+    device: localStorage.getItem('pc_device'),
+    tokens: JSON.parse(localStorage.getItem('pc_tokens') || 'null'),
+  }));
 
-    await page.goto('/register');
-    await expect(page.getByRole('heading', { name: 'Créer un compte' })).toBeVisible();
+test.describe('Compte par appareil', () => {
+  test('session ouverte automatiquement, sans écran de connexion', async ({ page }) => {
+    await page.goto('/');
+    await expect.poll(async () => (await readSession(page)).device).toBeTruthy();
+    const { tokens } = await readSession(page);
+    expect(tokens?.access).toBeTruthy();
 
-    await page.fill('#register-email', email);
-    await page.fill('#register-first-name', 'E2E');
-    await page.fill('#register-last-name', 'Testeur');
-    await page.fill('#register-password', password);
-    await page.fill('#register-password2', password);
-
-    await page.getByRole('button', { name: 'Créer mon compte' }).click();
-
-    // Redirection vers l'accueil + e-mail visible dans la navbar.
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByText(email)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Déconnexion' })).toBeVisible();
+    // Plus aucun lien de connexion ou d'inscription dans la navigation.
+    await expect(page.getByRole('link', { name: 'Connexion' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Inscription' })).toHaveCount(0);
   });
 
-  test('refuser un mot de passe non conforme (confirmation différente)', async ({ page }) => {
-    const email = `e2e-bad-${Date.now()}@test.local`;
-    await page.goto('/register');
-    await page.fill('#register-email', email);
-    await page.fill('#register-password', 'UnMotDePasseSolide1!');
-    await page.fill('#register-password2', 'UnAutreMotDePasse1!');
-    await page.getByRole('button', { name: 'Créer mon compte' }).click();
+  test('le même appareil garde son compte après rechargement', async ({ page }) => {
+    await page.goto('/');
+    await expect.poll(async () => (await readSession(page)).device).toBeTruthy();
+    const before = (await readSession(page)).device;
 
-    // Le backend renvoie 400 : erreur de validation affichée côté UI.
-    await expect(page).toHaveURL(/\/register/);
-    await expect(page.getByText(/mot de passe|correspond/i).first()).toBeVisible();
+    await page.reload();
+    await expect.poll(async () => (await readSession(page)).tokens?.access).toBeTruthy();
+    expect((await readSession(page)).device).toBe(before);
   });
 
-  test('se connecter avec un compte existant', async ({ page, request }) => {
-    const { email, password } = await createUser(request);
-
-    await page.goto('/login');
-    await page.fill('#login-email', email);
-    await page.fill('#login-password', password);
-    await page.getByRole('button', { name: 'Se connecter' }).click();
-
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByText(email)).toBeVisible();
+  test('les anciennes pages /login et /register ramènent à l\'accueil', async ({ page }) => {
+    for (const path of ['/login', '/register']) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/$/);
+    }
   });
 
-  test('afficher une erreur pour de mauvais identifiants', async ({ page }) => {
-    await page.goto('/login');
-    await page.fill('#login-email', 'inconnu@test.local');
-    await page.fill('#login-password', 'MauvaisMotDePasse1!');
-    await page.getByRole('button', { name: 'Se connecter' }).click();
-
-    await expect(page.getByRole('alert')).toBeVisible();
-    await expect(page).toHaveURL(/\/login/);
-  });
-
-  test('se déconnecter', async ({ page, request }) => {
-    const { email, password } = await createUser(request);
-
-    // Connexion via l'UI (parcours complet une fois).
-    await page.goto('/login');
-    await page.fill('#login-email', email);
-    await page.fill('#login-password', password);
-    await page.getByRole('button', { name: 'Se connecter' }).click();
-    await expect(page.getByRole('button', { name: 'Déconnexion' })).toBeVisible();
-
-    await page.getByRole('button', { name: 'Déconnexion' }).click();
-
-    // La navbar repasse en mode visiteur.
-    await expect(page.getByRole('link', { name: 'Connexion' })).toBeVisible();
-    await expect(page.getByText(email)).toBeHidden();
-  });
-
-  test('/settings est ouverte aux invités : sections locales + invitation à se connecter', async ({ page }) => {
-    await page.goto('/settings');
-    await expect(page).toHaveURL(/\/settings/);
-    await expect(page.getByText('Connectez-vous pour enregistrer vos préférences')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Ma position' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Audio et récitation du Coran' })).toBeVisible();
-    // Sections de compte masquées.
-    await expect(page.getByRole('heading', { name: 'Préférences de notification' })).toBeHidden();
+  test('un secret d\'appareil rouvre la session via l\'API', async ({ request }) => {
+    const { device_secret: secret } = await createDevice(request);
+    const response = await request.post(`${API_BASE_URL}/auth/device/`, {
+      data: { device_secret: secret },
+    });
+    expect(response.status()).toBe(200);
+    expect((await response.json()).access).toBeTruthy();
   });
 });

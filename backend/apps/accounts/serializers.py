@@ -1,49 +1,16 @@
 """
 Serializers de l'application accounts :
-- RegisterSerializer : inscription (e-mail + mot de passe confirmé)
 - UserSerializer : profil courant (GET/PATCH /auth/me/)
 - UserPreferenceSerializer : préférences (GET/PUT /auth/preferences/)
 """
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone as dj_timezone
 from rest_framework import serializers
 
 from apps.locations.models import Location
 
 from .models import User, UserPreference
-
-
-class RegisterSerializer(serializers.Serializer):
-    """Inscription d'un nouvel utilisateur."""
-
-    email = serializers.EmailField()
-    password = serializers.CharField(
-        write_only=True, validators=[validate_password], style={"input_type": "password"}
-    )
-    password2 = serializers.CharField(write_only=True, style={"input_type": "password"})
-    first_name = serializers.CharField(required=False, allow_blank=True, max_length=150)
-    last_name = serializers.CharField(required=False, allow_blank=True, max_length=150)
-
-    def validate_email(self, value: str) -> str:
-        email = value.strip().lower()
-        if User.objects.filter(email=email).exists():
-            raise serializers.ValidationError(
-                "Un compte avec cette adresse e-mail existe déjà."
-            )
-        return email
-
-    def validate(self, attrs):
-        if attrs["password"] != attrs["password2"]:
-            raise serializers.ValidationError(
-                {"password2": "Les mots de passe ne correspondent pas."}
-            )
-        return attrs
-
-    def create(self, validated_data):
-        validated_data.pop("password2")
-        return User.objects.create_user(**validated_data)
 
 
 class UserSerializer(serializers.ModelSerializer):

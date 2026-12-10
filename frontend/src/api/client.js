@@ -2,7 +2,11 @@
 // - baseURL configurable via VITE_API_BASE_URL (aucun secret en dur) ;
 // - tokens JWT persistés dans le localStorage (clé « pc_tokens ») ;
 // - refresh token automatique UNE SEULE FOIS en cas de 401, avec une
-//   promesse partagée pour éviter les rafraîchissements en cascade.
+//   promesse partagée pour éviter les rafraîchissements en cascade ;
+// - compte par appareil : pas d'inscription. Au premier lancement, le
+//   backend crée un compte anonyme et renvoie un secret d'appareil (clé
+//   « pc_device ») qui permet ensuite de récupérer des jetons sans
+//   identifiants, y compris quand le refresh token a expiré.
 import axios from 'axios';
 
 // URL de base de l'API (peut être surchargée au build ou au runtime Vite).
@@ -13,6 +17,7 @@ export const API_BASE_URL =
   (import.meta.env.PROD ? '/api/v1' : 'http://localhost:8000/api/v1');
 
 const TOKENS_KEY = 'pc_tokens';
+const DEVICE_KEY = 'pc_device';
 
 /**
  * Retourne les tokens stockés ({ access, refresh }) ou null.
@@ -41,6 +46,85 @@ export function setTokens(tokens) {
  */
 export function clearTokens() {
   window.localStorage.removeItem(TOKENS_KEY);
+}
+
+/** Secret d'appareil stocké, ou null (premier lancement, données effacées). */
+export function getDeviceSecret() {
+  try {
+    return window.localStorage.getItem(DEVICE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function setDeviceSecret(secret) {
+  try {
+    window.localStorage.setItem(DEVICE_KEY, secret);
+  } catch {
+    /* stockage indisponible (navigation privée) : session limitée à l'onglet */
+  }
+}
+
+function clearDeviceSecret() {
+  try {
+    window.localStorage.removeItem(DEVICE_KEY);
+  } catch {
+    /* rien à faire */
+  }
+}
+
+// Promesse partagée : plusieurs appels simultanés n'ouvrent qu'une session.
+let devicePromise = null;
+
+/**
+ * Ouvre (ou rouvre) la session de l'appareil et persiste les jetons.
+ *  - secret connu → reconnexion au même compte anonyme ;
+ *  - secret refusé (compte purgé) → nouvel appareil ;
+ *  - aucun secret → nouvel appareil. Si d'anciens jetons d'un compte e-mail
+ *    sont encore valides, le backend rattache l'appareil à ce compte.
+ * @returns {Promise<{ access: string, refresh: string }>}
+ */
+export function deviceSession() {
+  if (!devicePromise) {
+    devicePromise = (async () => {
+      const url = `${API_BASE_URL}/auth/device/`;
+      const secret = getDeviceSecret();
+      if (secret) {
+        try {
+          const { data } = await axios.post(url, { device_secret: secret });
+          setTokens(data);
+          return data;
+        } catch (error) {
+          // Réseau indisponible : on garde le secret pour la prochaine fois.
+          if (error.response?.status !== 401) throw error;
+          clearDeviceSecret();
+        }
+      }
+      // Ancien compte e-mail : on rafraîchit d'abord ses jetons pour que le
+      // backend puisse lui rattacher l'appareil (préférences conservées).
+      const previous = getTokens();
+      if (previous?.refresh) {
+        await refreshTokens(previous.refresh).catch(() => clearTokens());
+      }
+      const access = getTokens()?.access;
+      const { data } = await axios.post(
+        url,
+        {},
+        access ? { headers: { Authorization: `Bearer ${access}` } } : undefined
+      ).catch((error) => {
+        // Ancien jeton expiré : on crée simplement un nouvel appareil.
+        if (access && error.response?.status === 401) return axios.post(url, {});
+        throw error;
+      });
+      setDeviceSecret(data.device_secret);
+      const tokens = { access: data.access, refresh: data.refresh };
+      setTokens(tokens);
+      return tokens;
+    })().finally(() => {
+      devicePromise = null;
+    });
+  }
+  return devicePromise;
 }
 
 const client = axios.create({
@@ -94,23 +178,28 @@ client.interceptors.response.use(
 
     const tokens = getTokens();
     const url = original.url || '';
-    // Jamais de refresh sur l'endpoint de refresh lui-même (évite une boucle).
-    const isRefreshCall = url.includes('/auth/token/refresh/');
+    // Jamais de refresh sur les endpoints d'authentification (évite une boucle).
+    const isAuthCall = url.includes('/auth/token/') || url.includes('/auth/device/');
 
-    if (
-      error.response.status === 401 &&
-      !original._retry &&
-      tokens?.refresh &&
-      !isRefreshCall
-    ) {
+    if (error.response.status === 401 && !original._retry && !isAuthCall) {
       original._retry = true;
       try {
-        await refreshTokens(tokens.refresh);
+        if (tokens?.refresh) {
+          try {
+            await refreshTokens(tokens.refresh);
+          } catch {
+            // Refresh expiré : le secret d'appareil rouvre une session.
+            await deviceSession();
+          }
+        } else {
+          await deviceSession();
+        }
+        window.dispatchEvent(new CustomEvent('auth:session'));
         // Rejoue la requête initiale : l'intercepteur requête ajoutera
         // le nouvel access token automatiquement.
         return client(original);
       } catch {
-        // Refresh impossible : purge locale + notification globale de déconnexion.
+        // Aucune session possible (hors ligne…) : purge locale + notification.
         clearTokens();
         window.dispatchEvent(new CustomEvent('auth:logout'));
         return Promise.reject(error);

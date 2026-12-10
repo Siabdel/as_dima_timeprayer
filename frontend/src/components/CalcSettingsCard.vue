@@ -99,7 +99,7 @@ function applySuggestion() {
 
       <p class="form-text mb-0 mt-2">
         Choisir un pays applique l'organisme recommandé ; vous pouvez ensuite le modifier.
-        Les réglages sont mémorisés sur cet appareil<template v-if="auth.isAuthenticated"> et dans votre compte</template>.
+        Les réglages sont mémorisés sur cet appareil<template v-if="auth.isAuthenticated"> et sauvegardés sur le serveur</template>.
       </p>
       <p v-if="syncError" class="text-danger small mt-2 mb-0" role="alert">
         Enregistrement dans le compte impossible : réglage conservé sur cet appareil.

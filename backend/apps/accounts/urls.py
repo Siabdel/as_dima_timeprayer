@@ -1,12 +1,14 @@
 """URLs d'authentification (montées sous /api/v1/auth/)."""
 from django.urls import path
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.views import TokenRefreshView
 
-from .views import MeView, PreferencesView, RegisterView
+from .views import DeviceSessionView, MeView, PreferencesView, StaffTokenObtainPairView
 
+# Plus d'inscription publique : chaque appareil reçoit un compte anonyme
+# (device/), seuls les administrateurs se connectent par mot de passe (token/).
 urlpatterns = [
-    path("register/", RegisterView.as_view(), name="register"),
-    path("token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
+    path("device/", DeviceSessionView.as_view(), name="device_session"),
+    path("token/", StaffTokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("me/", MeView.as_view(), name="me"),
     path("preferences/", PreferencesView.as_view(), name="preferences"),

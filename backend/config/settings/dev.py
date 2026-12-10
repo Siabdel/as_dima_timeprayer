@@ -60,11 +60,11 @@ if os.environ.get("TESTING", "").lower() in ("1", "true"):
         }
     }
 
-# En développement local, les tests E2E (Playwright) créent ~10 comptes par
-# exécution de la suite : le quota de production (5/h) les bloquerait en 429.
-# On relève le taux de l'inscription en dev (la prod garde 5/h via base.py).
+# En développement local, les tests E2E (Playwright) créent de nombreux
+# appareils par exécution : le quota de production les bloquerait en 429.
+# On relève le taux en dev (la prod garde celui de base.py).
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {
     **REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"],  # noqa: F405
-    "register": "1000/hour",
+    "device": "1000/hour",
     "notification_test": "1000/hour",
 }

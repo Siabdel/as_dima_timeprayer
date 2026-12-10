@@ -1,47 +1,108 @@
 """
 Vues d'authentification et de préférences :
-- POST /api/v1/auth/register/     → inscription (throttle dédié)
-- POST /api/v1/auth/token/        → obtention des JWT (SimpleJWT)
+- POST /api/v1/auth/device/       → session d'appareil anonyme (grand public)
+- POST /api/v1/auth/token/        → JWT par mot de passe (administrateurs seulement)
 - POST /api/v1/auth/token/refresh/→ rafraîchissement
 - GET/PATCH /api/v1/auth/me/      → profil courant
 - GET/PUT /api/v1/auth/preferences/ → préférences utilisateur
 """
-from rest_framework import generics, permissions
-from rest_framework.exceptions import ValidationError
+import hashlib
+import secrets
+import uuid
+
+from django.db import transaction
+from django.utils import timezone
+from rest_framework import generics, permissions, status
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.response import Response
-from rest_framework.status import HTTP_400_BAD_REQUEST
+from rest_framework.views import APIView
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenObtainPairView
 
-from config.throttles import RegisterRateThrottle
+from config.throttles import DeviceRateThrottle
 
-from .models import UserPreference
-from .serializers import RegisterSerializer, UserPreferenceSerializer, UserSerializer
+from .models import Device, User, UserPreference
+from .serializers import UserPreferenceSerializer, UserSerializer
 
 
-class RegisterView(generics.CreateAPIView):
-    """Inscription — publique, limitée en débit (anti-abus)."""
+def _hash_secret(secret: str) -> str:
+    return hashlib.sha256(secret.encode()).hexdigest()
 
-    serializer_class = RegisterSerializer
+
+def _tokens_for(user: User) -> dict:
+    refresh = RefreshToken.for_user(user)
+    return {"access": str(refresh.access_token), "refresh": str(refresh)}
+
+
+class DeviceSessionView(APIView):
+    """
+    Session d'appareil anonyme — aucun e-mail ni mot de passe.
+
+    - Corps ``{"device_secret": "..."}`` : reconnexion d'un appareil connu
+      → 200 {access, refresh}. Secret inconnu → 401 (l'appareil en recrée un).
+    - Corps vide, requête authentifiée par un ancien compte e-mail (non admin)
+      → l'appareil est rattaché à ce compte : ses préférences sont conservées.
+    - Corps vide sinon → nouveau compte anonyme.
+    Ces deux derniers cas renvoient 201 {device_secret, access, refresh} ;
+    le secret n'est transmis qu'une seule fois.
+    """
+
     permission_classes = [permissions.AllowAny]
-    throttle_classes = [RegisterRateThrottle]
+    throttle_classes = [DeviceRateThrottle]
 
-    def create(self, request, *args, **kwargs):
-        """
-        Enregistre un nouvel utilisateur.
+    def post(self, request):
+        user_agent = request.META.get("HTTP_USER_AGENT", "")[:300]
+        secret = request.data.get("device_secret")
 
-        Une course entre le check « e-mail existe déjà » et l'INSERT peut
-        lever IntegrityError (deux inscriptions concurrentes du même e-mail) :
-        on la convertit en 400 au lieu d'un 500.
-        """
-        try:
-            return super().create(request, *args, **kwargs)
-        except Exception as exc:
-            from django.db import IntegrityError
+        if secret:
+            device = (
+                Device.objects.select_related("user")
+                .filter(secret_hash=_hash_secret(str(secret)))
+                .first()
+            )
+            # Un secret d'appareil ne donne jamais accès à un compte admin.
+            if device is None or not device.user.is_active or device.user.is_staff:
+                raise AuthenticationFailed("Appareil inconnu.", code="device_unknown")
+            device.user_agent = user_agent or device.user_agent
+            device.save(update_fields=["user_agent", "last_seen_at"])
+            User.objects.filter(pk=device.user_id).update(last_login=timezone.now())
+            return Response(_tokens_for(device.user))
 
-            if isinstance(exc, IntegrityError) or "accounts_user_email_key" in str(exc):
-                raise ValidationError(
-                    {"email": "Un compte avec cette adresse e-mail existe déjà."}
-                ) from exc
-            raise
+        current = request.user
+        with transaction.atomic():
+            if current.is_authenticated and not current.is_staff:
+                user = current  # ancien compte e-mail : on garde ses données
+            else:
+                user = User.objects.create_user(
+                    email=f"device-{uuid.uuid4().hex}@{Device.EMAIL_DOMAIN}",
+                    password=None,  # mot de passe inutilisable
+                )
+            secret = secrets.token_urlsafe(32)
+            Device.objects.create(
+                user=user, secret_hash=_hash_secret(secret), user_agent=user_agent
+            )
+        return Response(
+            {"device_secret": secret, **_tokens_for(user)},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class StaffTokenObtainPairSerializer(TokenObtainPairSerializer):
+    """Connexion par mot de passe réservée aux administrateurs."""
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        if not self.user.is_staff:
+            raise AuthenticationFailed(
+                "La connexion par mot de passe est réservée aux administrateurs.",
+                code="staff_only",
+            )
+        return data
+
+
+class StaffTokenObtainPairView(TokenObtainPairView):
+    serializer_class = StaffTokenObtainPairSerializer
 
 
 class MeView(generics.RetrieveUpdateAPIView):
