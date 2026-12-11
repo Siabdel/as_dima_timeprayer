@@ -1,13 +1,18 @@
 # TODO
 
+## Prochaine étape : tester l'Adhan sur un vrai téléphone
+- [ ] Ouvrir l'app installée (fermer/rouvrir pour prendre la version du 2026-12-11), choisir son lieu, activer les notifications dans Réglages, envoyer la notification de test.
+- [ ] Contrôler sur `/admin/synthese/` : « prêts pour l'Adhan » doit passer à 1 (sinon « Abonnés sans lieu » indique que le lieu n'est pas enregistré sur le compte).
+- [ ] Après la prière suivante : « Adhan, dernières 24 h » doit passer à 1 ; vérifier le son app ouverte (après un toucher) et au clic sur la notification app fermée.
+
 ## Bugs et demandes signalés (2026-11-30)
-- [x] **Bug 1 — Inscription** (corrigé 2026-11-30, **non déployé** : message « Compte créé : vous êtes connecté… » en haut de page) : après la création d'un compte, aucun message ne confirme que l'enregistrement a réussi.
+- [x] **Bug 1 — Inscription** : sans objet depuis le 2026-12-11 (c324430 déployé) : plus d'inscription ni de connexion publique, un compte anonyme est créé par appareil ; connexion réservée aux admins.
 - [x] **Bug 2 — Calendrier / Ramadan** (corrigé et déployé 2026-12-11) : un lieu saisi par ville n'avait pas de coordonnées ; l'API renvoie maintenant `latitude`/`longitude` résolues, le store les garde, et le calendrier les récupère (ou le lieu du compte) avant d'afficher « Choisissez votre position ».
-- [ ] **Bug 3 — Notifications :** à l'heure de la prière, aucune notification et aucun Adhan.
-  Corrigé et **déployé le 2026-11-30** (commit 6abec1e) : le lieu choisi n'était jamais enregistré sur le compte (aucune API, `default_location` renvoyé comme identifiant), donc le scanner ignorait tout le monde ; le scanner ne notifiait aussi que si l'utilisateur avait ouvert l'app le jour même (horaires lus seulement dans le cache). Reste à tester sur téléphone : se connecter, choisir son lieu, activer les notifications, attendre la prière suivante.
+- [ ] **Bug 3 — Notifications :** à l'heure de la prière, aucune notification et aucun Adhan. Correctifs déployés, **reste le test sur téléphone** (voir « Prochaine étape »).
+  Déployé le 2026-11-30 (commit 6abec1e) : le lieu choisi n'était jamais enregistré sur le compte (aucune API, `default_location` renvoyé comme identifiant), donc le scanner ignorait tout le monde ; le scanner ne notifiait aussi que si l'utilisateur avait ouvert l'app le jour même (horaires lus seulement dans le cache). Reste à tester sur téléphone : se connecter, choisir son lieu, activer les notifications, attendre la prière suivante.
   Adhan vocal (déployé 2026-12-11) : `play()` était refusé sans geste récent. Audio déverrouillé au premier toucher, Adhan rejoué au clic sur la notification (`/?adhan=`), bouton « Écouter l'Adhan » si le navigateur refuse. **Constat production (2026-12-11)** : 1 seul compte (admin), 0 abonnement push, 0 lieu enregistré, 0 notification envoyée : aucun téléphone n'était abonné. Le compte anonyme par appareil (c324430) est déployé depuis le 2026-12-11, ce qui permet maintenant l'abonnement sans inscription. Lieux par ville : Aladhan renvoyait des coordonnées factices (8.8888888, 7.7777777) enregistrées comme lieu du compte ; corrigé par géocodage Open-Meteo (b4debaf). **Limite** : app fermée, le navigateur ne joue que le son système de la notification (Adhan natif = app Android native).
 - [ ] **VPS : ancienne pile Docker `dimatimeprayer`** (lancée depuis `/opt/salawat` sans le nom `dimatimeprayer-prod`) : `beat` et `worker` redémarrent en boucle (`PermissionError`), `db` et `redis` tournent pour rien. À arrêter et supprimer après vérification de sa base (décision de l'utilisateur).
-- [ ] **Bug 4 — iPhone** (partiellement traité 2026-11-30, **non déployé** : consignes adaptées selon le navigateur, Safari / Chrome / navigateur intégré de WhatsApp ou Instagram ; **à tester sur un vrai iPhone**) : le message d'installation n'apparaît pas, l'icône n'est pas installée et l'app n'apparaît pas dans la liste des apps (sur iOS, l'installation passe par Safari → Partager → « Sur l'écran d'accueil » ; prévoir un guide affiché aux utilisateurs iPhone).
+- [ ] **Bug 4 — iPhone** (partiellement traité 2026-11-30, déployé 2026-12-11 : consignes adaptées selon le navigateur, Safari / Chrome / navigateur intégré de WhatsApp ou Instagram ; **à tester sur un vrai iPhone**) : le message d'installation n'apparaît pas, l'icône n'est pas installée et l'app n'apparaît pas dans la liste des apps (sur iOS, l'installation passe par Safari → Partager → « Sur l'écran d'accueil » ; prévoir un guide affiché aux utilisateurs iPhone).
 - [ ] **Demande 6 — Données liées au compte** (revue du 2026-11-30) : ces données ne sont que dans le navigateur (`localStorage`) et sont perdues en changeant d'appareil ou de navigateur :
   - statut des sourates, lecture et Hifz (`pc_surah_status`) ;
   - récitateurs favoris (`pc_fav_reciters`) ;
@@ -22,6 +27,8 @@
 
 - [x] Écran de démarrage Bismillah (arabe + français), vert / rouge / or, étoile de zellige ; couleur de lancement PWA verte (déployé 2026-12-11).
 - [x] Accueil : date grégorienne à côté de la date hégirienne (déployé 2026-12-11).
+- [x] Admin : page « Synthèse » `/admin/synthese/` (appareils, abonnements push, prêts pour l'Adhan, envois 24 h / 7 j, alertes), lien en tête de l'accueil de l'admin — déployé 2026-12-11 (095d149).
+- [ ] Synthèse : alerte supplémentaire possible si « beat » ne tourne plus (heartbeat Celery), si besoin.
 
 ## À vérifier (non testé dans un navigateur)
 - [ ] Suivi verset/mot : tester avec plusieurs récitateurs (certains n'ont peut-être pas de `timestamps`/`segments`).
@@ -43,7 +50,7 @@
 ## Migration / données
 - [x] Migrations `accounts/0004_preferences_settings` et `0005_ramadan_reminders` appliquées en production (2026-11-25).
 - [x] Utilisateurs ayant choisi « Maroc » avant la correction (valeur 14 = Russie) : vérifié en production le 2026-11-30, aucun concerné (1 compte, 0 préférence enregistrée). Pas de migration nécessaire.
-- [x] Méthode de calcul par défaut passée de 3 (MWL) à 21 (Maroc), backend (`prayer_times/constants.py`) et frontend (store `prayerTimes`) — 2026-11-30, non déployé. Les visiteurs ayant déjà une méthode dans leur `localStorage` la gardent.
+- [x] Méthode de calcul par défaut passée de 3 (MWL) à 21 (Maroc), backend (`prayer_times/constants.py`) et frontend (store `prayerTimes`) — 2026-11-30, déployé 2026-12-11. Les visiteurs ayant déjà une méthode dans leur `localStorage` la gardent.
 
 ## Fonctionnalités restantes
 - [ ] Interface multilingue (la préférence `language` ne règle aujourd'hui que la traduction du Coran).
@@ -82,6 +89,9 @@
 
 ## Déploiement
 - [x] Déploiement via `django@dimatlas.com` (DEPLOY.md mis à jour) ; clé temporaire `claude-deploy-salawat` à retirer de la VPS et de la machine locale après chaque déploiement (confirmer qu'elle l'est).
+- [x] Déploiements du 2026-12-11 (4b396ff, b4debaf, 095d149, et c324430 qui n'était pas encore en ligne) : faits avec la clé SSH habituelle de la machine (`~/.ssh/id_ed25519`, accepte `django@dimatlas.com`), sans clé temporaire. Le premier rsync a supprimé 2 fichiers présents seulement sur la VPS (non identifiés ; contrôles du §5 OK).
+- [ ] Mettre DEPLOY.md à jour : accès `django@dimatlas.com` par la clé habituelle (§6 et §10 décrivent encore la clé temporaire).
+- [x] Branche `dev_texte_QURAN_local` poussée sur GitHub le 2026-12-11 (jusqu'à 095d149), avec le compte `Siabdel` (`gh auth switch`) : le compte actif `siabdel25` n'a pas les droits sur le dépôt.
 - [ ] Clé SSH `claude-deploy-dimatlas-vps` encore autorisée sur la VPS (accès root) : à retirer si inutile (non ajoutée par cette session, décision de l'utilisateur).
 - [ ] Guide de notifications pour les amis : dans PARTAGER.md §8.1 ; non validé sur téléphone.
 - [x] Sauvegarde quotidienne Prière & Coran installée sur la VPS (2026-11-25, cron 04:00, essai OK).
