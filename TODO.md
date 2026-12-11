@@ -2,10 +2,10 @@
 
 ## Bugs et demandes signalés (2026-11-30)
 - [x] **Bug 1 — Inscription** (corrigé 2026-11-30, **non déployé** : message « Compte créé : vous êtes connecté… » en haut de page) : après la création d'un compte, aucun message ne confirme que l'enregistrement a réussi.
-- [x] **Bug 2 — Calendrier / Ramadan** (corrigé 2026-12-11, **non déployé**) : un lieu saisi par ville n'avait pas de coordonnées ; l'API renvoie maintenant `latitude`/`longitude` résolues, le store les garde, et le calendrier les récupère (ou le lieu du compte) avant d'afficher « Choisissez votre position ».
+- [x] **Bug 2 — Calendrier / Ramadan** (corrigé et déployé 2026-12-11) : un lieu saisi par ville n'avait pas de coordonnées ; l'API renvoie maintenant `latitude`/`longitude` résolues, le store les garde, et le calendrier les récupère (ou le lieu du compte) avant d'afficher « Choisissez votre position ».
 - [ ] **Bug 3 — Notifications :** à l'heure de la prière, aucune notification et aucun Adhan.
   Corrigé et **déployé le 2026-11-30** (commit 6abec1e) : le lieu choisi n'était jamais enregistré sur le compte (aucune API, `default_location` renvoyé comme identifiant), donc le scanner ignorait tout le monde ; le scanner ne notifiait aussi que si l'utilisateur avait ouvert l'app le jour même (horaires lus seulement dans le cache). Reste à tester sur téléphone : se connecter, choisir son lieu, activer les notifications, attendre la prière suivante.
-  Adhan vocal (2026-12-11, **non déployé**) : `play()` était refusé sans geste récent. Audio déverrouillé au premier toucher, Adhan rejoué au clic sur la notification (`/?adhan=`), bouton « Écouter l'Adhan » si le navigateur refuse. **Limite** : app fermée, le navigateur ne joue que le son système de la notification (Adhan natif = app Android native).
+  Adhan vocal (déployé 2026-12-11) : `play()` était refusé sans geste récent. Audio déverrouillé au premier toucher, Adhan rejoué au clic sur la notification (`/?adhan=`), bouton « Écouter l'Adhan » si le navigateur refuse. **Constat production (2026-12-11)** : 1 seul compte (admin), 0 abonnement push, 0 lieu enregistré, 0 notification envoyée : aucun téléphone n'était abonné. Le compte anonyme par appareil (c324430) est déployé depuis le 2026-12-11, ce qui permet maintenant l'abonnement sans inscription. Lieux par ville : Aladhan renvoyait des coordonnées factices (8.8888888, 7.7777777) enregistrées comme lieu du compte ; corrigé par géocodage Open-Meteo (b4debaf). **Limite** : app fermée, le navigateur ne joue que le son système de la notification (Adhan natif = app Android native).
 - [ ] **VPS : ancienne pile Docker `dimatimeprayer`** (lancée depuis `/opt/salawat` sans le nom `dimatimeprayer-prod`) : `beat` et `worker` redémarrent en boucle (`PermissionError`), `db` et `redis` tournent pour rien. À arrêter et supprimer après vérification de sa base (décision de l'utilisateur).
 - [ ] **Bug 4 — iPhone** (partiellement traité 2026-11-30, **non déployé** : consignes adaptées selon le navigateur, Safari / Chrome / navigateur intégré de WhatsApp ou Instagram ; **à tester sur un vrai iPhone**) : le message d'installation n'apparaît pas, l'icône n'est pas installée et l'app n'apparaît pas dans la liste des apps (sur iOS, l'installation passe par Safari → Partager → « Sur l'écran d'accueil » ; prévoir un guide affiché aux utilisateurs iPhone).
 - [ ] **Demande 6 — Données liées au compte** (revue du 2026-11-30) : ces données ne sont que dans le navigateur (`localStorage`) et sont perdues en changeant d'appareil ou de navigateur :
@@ -20,8 +20,8 @@
 
 - [ ] Réglages : aucune section « Installer l'application » ; après « Plus tard » la bannière disparaît 7 jours sans autre moyen de la rouvrir.
 
-- [x] Écran de démarrage Bismillah (arabe + français), vert / rouge / or, étoile de zellige ; couleur de lancement PWA verte (2026-12-11, **non déployé**).
-- [x] Accueil : date grégorienne à côté de la date hégirienne (2026-12-11, **non déployé**).
+- [x] Écran de démarrage Bismillah (arabe + français), vert / rouge / or, étoile de zellige ; couleur de lancement PWA verte (déployé 2026-12-11).
+- [x] Accueil : date grégorienne à côté de la date hégirienne (déployé 2026-12-11).
 
 ## À vérifier (non testé dans un navigateur)
 - [ ] Suivi verset/mot : tester avec plusieurs récitateurs (certains n'ont peut-être pas de `timestamps`/`segments`).
