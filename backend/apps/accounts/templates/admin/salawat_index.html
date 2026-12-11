@@ -1,0 +1,10 @@
+{% extends "admin/index.html" %}
+{% comment %}Accueil de l'admin : lien vers la page de synthèse en tête.{% endcomment %}
+{% block content %}
+<div class="module" style="margin-bottom:16px">
+  <table style="width:100%"><caption>Salawat</caption>
+    <tr><th scope="row"><a href="{% url 'salawat_synthese' %}">📊 Synthèse : appareils et notifications</a></th></tr>
+  </table>
+</div>
+{{ block.super }}
+{% endblock %}

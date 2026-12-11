@@ -3,7 +3,11 @@ from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
 
+from apps.accounts.dashboard import synthese_view
 from config.api_router import api_urlpatterns
+
+# Accueil de l'admin : lien vers la page de synthèse.
+admin.site.index_template = "admin/salawat_index.html"
 
 
 def health(request):
@@ -12,6 +16,8 @@ def health(request):
 
 
 urlpatterns = [
+    # Avant « admin/ » : sinon l'admin capte l'URL (404 « application inconnue »).
+    path("admin/synthese/", admin.site.admin_view(synthese_view), name="salawat_synthese"),
     path("admin/", admin.site.urls),
     path("api/v1/", include(api_urlpatterns)),
     path("health/", health),

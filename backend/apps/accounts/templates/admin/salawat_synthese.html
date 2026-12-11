@@ -1,0 +1,93 @@
+{% extends "admin/base_site.html" %}
+{% comment %}Page « Synthèse » : appareils, abonnements push et envois d'Adhan.{% endcomment %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .syn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 16px 0; }
+  .syn-card { background: var(--darkened-bg); border: 1px solid var(--hairline-color); border-radius: 8px; padding: 14px 16px; }
+  .syn-card h2 { margin: 0 0 10px; font-size: 0.95rem; color: var(--body-quiet-color); text-transform: uppercase; letter-spacing: .04em; background: none; padding: 0; }
+  .syn-big { font-size: 2.2rem; font-weight: 700; line-height: 1.1; color: var(--body-fg); }
+  .syn-big small { font-size: .9rem; font-weight: 400; color: var(--body-quiet-color); }
+  .syn-card ul { list-style: none; margin: 10px 0 0; padding: 0; }
+  .syn-card li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-top: 1px solid var(--hairline-color); }
+  .syn-card li b { font-variant-numeric: tabular-nums; }
+  .syn-ok { color: #1a7f37; } .syn-warn { color: #b42318; }
+  .syn-alerts { list-style: none; padding: 0; margin: 12px 0; }
+  .syn-alerts li { background: #fdecea; color: #8a1c13; border-left: 4px solid #C1272D; padding: 10px 14px; margin-bottom: 8px; border-radius: 4px; }
+  .syn-good { background: #e8f5ec; color: #14532d; border-left: 4px solid #006233; padding: 10px 14px; border-radius: 4px; margin: 12px 0; }
+  .syn-links a { margin-right: 14px; }
+  .syn-foot { color: var(--body-quiet-color); font-size: .85rem; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Accueil</a> › Synthèse</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  {% if stats.alerts %}
+    <ul class="syn-alerts" role="alert">
+      {% for a in stats.alerts %}<li>⚠ {{ a }}</li>{% endfor %}
+    </ul>
+  {% elif stats.push.ready %}
+    <p class="syn-good">✓ {{ stats.push.ready }} appareil{{ stats.push.ready|pluralize }} prêt{{ stats.push.ready|pluralize }} pour l'Adhan, envois en cours.</p>
+  {% else %}
+    <p class="syn-good">Aucun appareil abonné aux notifications pour l'instant.</p>
+  {% endif %}
+
+  <div class="syn-grid">
+    <section class="syn-card">
+      <h2>Appareils</h2>
+      <div class="syn-big">{{ stats.devices.total }} <small>au total</small></div>
+      <ul>
+        <li>Actifs sur 7 jours <b>{{ stats.devices.active_7d }}</b></li>
+        <li>Actifs sur 30 jours <b>{{ stats.devices.active_30d }}</b></li>
+        <li>Nouveaux aujourd'hui <b>{{ stats.devices.new_today }}</b></li>
+        <li>Comptes (dont admin) <b>{{ stats.accounts.total }} ({{ stats.accounts.staff }})</b></li>
+      </ul>
+    </section>
+
+    <section class="syn-card">
+      <h2>Notifications</h2>
+      <div class="syn-big {% if stats.push.ready %}syn-ok{% endif %}">{{ stats.push.ready }} <small>prêts pour l'Adhan</small></div>
+      <ul>
+        <li>Abonnements push <b>{{ stats.push.subscriptions }}</b></li>
+        <li>Appareils abonnés <b>{{ stats.push.subscribed_users }}</b></li>
+        <li>Abonnés sans lieu <b class="{% if stats.push.without_location %}syn-warn{% endif %}">{{ stats.push.without_location }}</b></li>
+        <li>Abonnés, notifications coupées <b>{{ stats.push.disabled }}</b></li>
+        <li>Lieu enregistré, non abonnés <b>{{ stats.push.located_not_subscribed }}</b></li>
+        <li>Abonnements en erreur (7 j) <b class="{% if stats.push.errors_7d %}syn-warn{% endif %}">{{ stats.push.errors_7d }}</b></li>
+      </ul>
+    </section>
+
+    <section class="syn-card">
+      <h2>Adhan, dernières 24 h</h2>
+      <div class="syn-big">{{ stats.logs_24h.sent }} <small>envoyé{{ stats.logs_24h.sent|pluralize }}</small></div>
+      <ul>
+        {% for label, n in stats.logs_24h.detail %}<li>{{ label|capfirst }} <b>{{ n }}</b></li>
+        {% empty %}<li>Aucun traitement <b>0</b></li>{% endfor %}
+      </ul>
+    </section>
+
+    <section class="syn-card">
+      <h2>Adhan, 7 derniers jours</h2>
+      <div class="syn-big">{{ stats.logs_7d.sent }} <small>envoyé{{ stats.logs_7d.sent|pluralize }}</small></div>
+      <ul>
+        {% for label, n in stats.logs_7d.detail %}<li>{{ label|capfirst }} <b>{{ n }}</b></li>
+        {% empty %}<li>Aucun traitement <b>0</b></li>{% endfor %}
+        <li>Dernier envoi <b>{% if stats.last_sent %}{{ stats.last_sent|date:"d/m/Y H:i" }}{% else %}jamais{% endif %}</b></li>
+      </ul>
+    </section>
+  </div>
+
+  <p class="syn-links">
+    Détails :
+    <a href="{% url 'admin:accounts_device_changelist' %}">Appareils</a>
+    <a href="{% url 'admin:notifications_pushsubscription_changelist' %}">Abonnements push</a>
+    <a href="{% url 'admin:notifications_prayernotificationlog_changelist' %}">Journal des notifications</a>
+    <a href="{% url 'admin:accounts_userpreference_changelist' %}">Préférences</a>
+  </p>
+  <p class="syn-foot">Chiffres calculés le {{ stats.now|date:"d/m/Y à H:i" }}. Rechargez la page pour les actualiser.</p>
+</div>
+{% endblock %}
