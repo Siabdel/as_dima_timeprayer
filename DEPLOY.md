@@ -1,7 +1,7 @@
 # DEPLOY — Procédure de déploiement sur la VPS Hostinger (salawat.dimatlas.com)
 
 Procédure **réellement suivie** le 2026-11-25 pour mettre « Prière & Coran » en ligne
-sur la VPS Hostinger, à côté du portail `dimatlas` déjà en production. Pour la
+(mises à jour suivies le 2026-11-30 et le 2026-12-11) sur la VPS Hostinger, à côté du portail `dimatlas` déjà en production. Pour la
 procédure générique (VPS vierge, Caddy, Play Store), voir [DEPLOYMENT.md](DEPLOYMENT.md).
 
 | Document | Contenu |
@@ -59,7 +59,9 @@ Internet ──HTTPS──▶ nginx (hôte, ports 80/443, certbot)
 ## 2. Prérequis et identifiants
 
 - Connecteur **Hostinger** autorisé dans Claude Code (OAuth) : lecture des VPS, DNS, gestion des clés SSH.
-- Accès SSH **`django`** à la VPS par **clé dédiée et temporaire** (voir [§10](#10-gestion-de-laccès-ssh)).
+- Accès SSH **`django@dimatlas.com`**, de deux façons (voir [§10](#10-gestion-de-laccès-ssh)) :
+  - **clé habituelle du poste** (`~/.ssh/id_ed25519`, déjà autorisée pour `django`) : utilisée le 2026-12-11 ;
+  - **clé dédiée et temporaire** (`~/.ssh/salawat_deploy`), ajoutée puis retirée via l'API Hostinger.
   Prérequis côté VPS, une fois : `django` est dans le groupe `docker` (`usermod -aG docker django`),
   possède `/opt/salawat` (`chown -R django: /opt/salawat`) et a `~/.ssh/authorized_keys` en `600`.
 - Docker 29 + Compose v5 déjà installés sur la VPS ; `rsync` disponible.
@@ -84,10 +86,31 @@ dig +short salawat.dimatlas.com @1.1.1.1      # → 187.124.184.110
 ### 3.2 Envoyer le code (sans l'audio lourd)
 
 ```bash
-KEY=~/.ssh/salawat_deploy
-SSHO="ssh -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes"
+# Clé habituelle du poste :
+SSHO="ssh -o BatchMode=yes"
+# ou clé temporaire du §10 :
+# SSHO="ssh -i ~/.ssh/salawat_deploy -o IdentitiesOnly=yes -o BatchMode=yes"
 
 $SSHO django@dimatlas.com 'mkdir -p /opt/salawat'
+RSYNC_EXCLUDES=(
+  --exclude .git --exclude node_modules --exclude frontend/dist --exclude frontend/dev-dist
+  --exclude frontend/public/quran --exclude frontend/.playwright-browsers
+  --exclude '__pycache__' --exclude '.pytest_cache' --exclude .env
+  --exclude backend/db.sqlite3 --exclude backend/venv --exclude frontend/test-results --exclude frontend/playwright-report
+)
+
+# 1. Simulation : liste ce qui serait envoyé (<f) et SUPPRIMÉ sur la VPS (*deleting)
+rsync -az --delete --dry-run --itemize-changes -e "$SSHO" "${RSYNC_EXCLUDES[@]}" \
+  ./ django@dimatlas.com:/opt/salawat/ | grep -E '^(<f|\*del)'
+
+# 2. Envoi réel, si les suppressions annoncées sont attendues
+rsync -az --delete --itemize-changes -e "$SSHO" "${RSYNC_EXCLUDES[@]}" \
+  ./ django@dimatlas.com:/opt/salawat/
+```
+
+<details><summary>Commande d'origine (une seule ligne, sans simulation)</summary>
+
+```bash
 rsync -az --delete -e "$SSHO" \
   --exclude .git --exclude node_modules --exclude frontend/dist --exclude frontend/dev-dist \
   --exclude frontend/public/quran --exclude frontend/.playwright-browsers \
@@ -95,6 +118,12 @@ rsync -az --delete -e "$SSHO" \
   --exclude backend/db.sqlite3 --exclude backend/venv --exclude frontend/test-results --exclude frontend/playwright-report \
   ./ django@dimatlas.com:/opt/salawat/
 ```
+
+</details>
+
+> `--delete` supprime sur la VPS tout fichier absent du poste (hors exclusions). Le 2026-12-11,
+> 2 fichiers présents seulement sur la VPS ont été supprimés sans être identifiés (aucun effet
+> constaté) : d'où la simulation préalable.
 
 Taille attendue : **~16 Mo**. Si c'est plus, une exclusion manque (voir [§11](#11-pièges-rencontrés-et-solutions)).
 
@@ -150,8 +179,8 @@ TZ=Europe/Paris
 
 ```bash
 chmod 600 prod.env
-scp -i $KEY -o IdentitiesOnly=yes prod.env django@dimatlas.com:/opt/salawat/.env
-ssh -i $KEY django@dimatlas.com 'chmod 600 /opt/salawat/.env'
+rsync -e "$SSHO" prod.env django@dimatlas.com:/opt/salawat/.env
+$SSHO django@dimatlas.com 'chmod 600 /opt/salawat/.env'
 shred -u prod.env                              # supprimer la copie locale
 ```
 
@@ -160,7 +189,7 @@ shred -u prod.env                              # supprimer la copie locale
 ### 3.4 Construire et lancer la stack
 
 ```bash
-ssh -i $KEY django@dimatlas.com
+ssh django@dimatlas.com                        # (ou ssh -i ~/.ssh/salawat_deploy …)
 cd /opt/salawat
 docker compose -f docker-compose.prod.yml -f docker-compose.vps.yml up -d --build
 docker compose -f docker-compose.prod.yml -f docker-compose.vps.yml ps
@@ -246,6 +275,9 @@ curl -sI http://salawat.dimatlas.com | head -1             # 301 vers HTTPS
 curl -s $U/manifest.webmanifest | head -c 120              # manifeste PWA
 curl -s -o /dev/null -w "%{http_code}\n" $U/sw.js          # 200
 curl -s "$U/api/v1/prayer-times/?city=Casablanca&country=Maroc&method=21" | head -c 150
+curl -s "$U/api/v1/prayer-times/?city=Casablanca&country=Maroc&method=21" \
+  | grep -o '"latitude":[^,]*,"longitude":[^,]*'            # ≈ 33.59, -7.61 (jamais 8.8888888, 7.7777777)
+curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" $U/admin/synthese/   # 302 vers /admin/login/
 curl -s "$U/api/v1/weather/?city=Casablanca" | head -c 150
 curl -s "$U/api/v1/events/france/?year=2026" | head -c 100
 curl -s "$U/api/v1/library/duas/" | head -c 40                        # "count":19 (sinon : seed_library, §3.4)
@@ -255,23 +287,47 @@ curl -sI $U/quran/benmoussa/112.mp3 | grep -i -E "^HTTP|content-type|accept-rang
 for h in dimatlas.com portail.dimatlas.com; do curl -s -o /dev/null -w "$h %{http_code}\n" https://$h/; done   # inchangés
 ```
 
-Puis sur un téléphone : ouvrir le site, créer un compte, choisir un lieu, installer la PWA,
-activer les notifications (Réglages) et envoyer la notification de test.
+État des appareils et des notifications, sans se connecter à la base :
+
+```bash
+$SSHO django@dimatlas.com 'cd /opt/salawat && docker compose -f docker-compose.prod.yml -f docker-compose.vps.yml \
+  exec -T backend python manage.py shell -c "from apps.accounts.dashboard import collect_stats as c; s=c(); print(s[\"devices\"], s[\"push\"], s[\"alerts\"])"'
+```
+
+Ou dans le navigateur : <https://salawat.dimatlas.com/admin/synthese/> (compte admin, voir [§7](#7-compte-administrateur-django)).
+
+Puis sur un téléphone : ouvrir le site (un compte anonyme est créé automatiquement pour
+l'appareil, il n'y a plus d'inscription), choisir un lieu, installer la PWA, activer les
+notifications (Réglages) et envoyer la notification de test. Sur la page de synthèse,
+« prêts pour l'Adhan » doit alors passer à 1.
 
 ## 6. Mettre à jour l'application
 
-1. Ajouter une clé SSH temporaire ([§10](#10-gestion-de-laccès-ssh)).
-2. Envoyer le code (commande du §3.2) — le `.env` et l'audio ne sont pas écrasés (exclus).
-3. Reconstruire et relancer :
+1. Vérifier l'accès : `ssh -o BatchMode=yes django@dimatlas.com 'echo OK'`. Sinon, ajouter
+   une clé temporaire ([§10](#10-gestion-de-laccès-ssh)).
+2. Lancer les tests backend en local (`cd backend && SECRET_KEY=test venv/bin/python -m pytest -q`)
+   et compiler le frontend (`cd frontend && npx vite build`).
+3. Envoyer le code (§3.2, simulation d'abord) : le `.env` et l'audio ne sont pas écrasés (exclus).
+   Ce qui est envoyé est l'**arbre de travail**, pas un commit : tout commit local non encore
+   déployé part aussi (le 2026-12-11, c324430 « compte par appareil » est parti ainsi).
+4. Reconstruire et relancer. Le fichier Compose fixe le nom de projet (`name: dimatimeprayer-prod`) :
+   pas besoin de `-p`.
 
    ```bash
-   ssh -i $KEY django@dimatlas.com \
+   $SSHO django@dimatlas.com \
      'cd /opt/salawat && docker compose -f docker-compose.prod.yml -f docker-compose.vps.yml up -d --build'
    ```
 
-4. Refaire les contrôles du §5. Les migrations s'appliquent au redémarrage du backend.
-5. Si `apps/library/content.py` a changé : relancer `seed_library` (§3.4, idempotent).
-6. **Retirer la clé SSH.**
+5. Refaire les contrôles du §5. Les migrations s'appliquent au redémarrage du backend
+   (vérifier : `… exec -T backend python manage.py showmigrations accounts`).
+6. Si `apps/library/content.py` a changé : relancer `seed_library` (§3.4, idempotent).
+7. Si une clé temporaire a servi : **la retirer** (§10).
+
+| Date | Commits déployés | Contenu |
+|---|---|---|
+| 2026-11-25 | — | Mise en ligne initiale |
+| 2026-11-30 | 6abec1e … | Lieu enregistré sur le compte, scanner de notifications autonome, identité visuelle |
+| 2026-12-11 | e5f7d12 … 095d149 | En-tête Maroc, compte anonyme par appareil (c324430), écran Bismillah, date grégorienne, Ramadan, Adhan plus fiable, géocodage des villes (b4debaf), page de synthèse admin |
 
 Les utilisateurs de la PWA reçoivent la nouvelle version à leur prochaine ouverture
 (service worker avec `skipWaiting`).
@@ -286,7 +342,14 @@ cd /opt/salawat && docker compose -f docker-compose.prod.yml -f docker-compose.v
 ```
 
 Connexion : <https://salawat.dimatlas.com/admin/>. Choisir un mot de passe fort ; répondre `N`
-si Django propose de contourner la validation.
+si Django propose de contourner la validation. Un compte admin existe en production (créé le 2026-11-25).
+
+Depuis le 2026-12-11, la connexion par e-mail est **réservée aux comptes admin** (`/auth/token/`) ;
+le public utilise un compte anonyme par appareil (`POST /api/v1/auth/device/`).
+
+**Page de synthèse** : <https://salawat.dimatlas.com/admin/synthese/> (lien en tête de l'accueil
+de l'admin) : appareils, abonnements push, appareils prêts pour l'Adhan, envois sur 24 h / 7 j,
+alertes en cas de panne silencieuse (abonnés présents mais aucun envoi depuis 24 h).
 
 ## 8. Partager l'app (QR code)
 
@@ -310,7 +373,13 @@ instantanés Hostinger.
 
 ## 10. Gestion de l'accès SSH
 
-L'accès SSH est donné **temporairement**, par clé dédiée, via l'API Hostinger :
+**Accès habituel (depuis le 2026-12-11).** La clé `~/.ssh/id_ed25519` du poste est autorisée pour
+`django@dimatlas.com` : aucune clé à ajouter ni à retirer. Le message
+`sign_and_send_pubkey: signing failed … agent refused operation` est sans conséquence (l'agent
+SSH refuse, la clé est ensuite lue directement).
+
+**Accès temporaire (procédure du 2026-11-25).** Si la clé habituelle n'est pas disponible,
+l'accès est donné **temporairement**, par clé dédiée, via l'API Hostinger :
 
 ```bash
 ssh-keygen -t ed25519 -N "" -C "claude-deploy-salawat" -f ~/.ssh/salawat_deploy
@@ -344,6 +413,9 @@ Le 2026-11-25, la clé a été retirée à la fin du déploiement.
 | 502 sur tout le site juste après `--force-recreate backend` | nginx du frontend gardait l'ancienne adresse IP du backend | Corrigé : `resolver 127.0.0.11` + variable dans `frontend/nginx/default.conf` (sur une ancienne version : `docker compose restart frontend`) |
 | Récitateur local visible sans audio | Catalogue exposé sans les MP3 déployés | `LOCAL_RECITERS_IDS` limite la liste aux récitateurs déployés |
 | `curl …/quran/benmoussa/001.mp3` → 200 alors que le fichier n'existe pas | Repli SPA de nginx (`index.html`) | Sans conséquence : l'API répond 404 pour les sourates absentes |
+| Lieu par ville enregistré au mauvais endroit, Adhan à la mauvaise heure | Aladhan (`timingsByCity`) renvoie des coordonnées factices `8.8888888, 7.7777777` dans `meta` | Géocodage Open-Meteo dans `prayer_times/services/timings.py` (b4debaf) ; contrôle au §5 |
+| Aucune notification d'Adhan envoyée | Aucun appareil abonné (0 abonnement push, 0 lieu enregistré en production le 2026-12-11) | Compte anonyme par appareil déployé ; suivre `/admin/synthese/` (§7) |
+| Fichiers supprimés sur la VPS par `rsync --delete` | Fichiers présents seulement côté VPS | Simulation `--dry-run --itemize-changes` avant l'envoi (§3.2) |
 
 ## 12. Retour arrière
 
@@ -366,8 +438,9 @@ Puis supprimer l'enregistrement DNS `salawat` (hPanel ou `dns_records_delete`).
 - [x] nginx de l'hôte + certificat Let's Encrypt, HTTP → HTTPS
 - [x] Benmoussa : sourates 100-114 déployées
 - [x] Bibliothèque chargée (`seed_library`, 19 douâas + 19 hadiths) le 2026-11-25
-- [x] Clé SSH de déploiement retirée
-- [ ] Compte administrateur Django créé ([§7](#7-compte-administrateur-django))
+- [x] Clé SSH de déploiement retirée (2026-11-25 ; depuis le 2026-12-11, clé habituelle du poste, §10)
+- [x] Compte administrateur Django créé ([§7](#7-compte-administrateur-django))
+- [x] Compte anonyme par appareil et page de synthèse `/admin/synthese/` déployés (2026-12-11)
 - [ ] Sauvegarde Prière & Coran installée ✔ ; reste : portail, copie hors VPS ([§9](#9-sauvegardes))
-- [ ] Notifications d'Adhan testées de bout en bout sur téléphone
+- [ ] Notifications d'Adhan testées de bout en bout sur téléphone (suivre « prêts pour l'Adhan » sur `/admin/synthese/`)
 - [ ] Identifiants Quran Foundation renseignés (optionnel)

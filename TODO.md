@@ -90,7 +90,7 @@
 ## Déploiement
 - [x] Déploiement via `django@dimatlas.com` (DEPLOY.md mis à jour) ; clé temporaire `claude-deploy-salawat` à retirer de la VPS et de la machine locale après chaque déploiement (confirmer qu'elle l'est).
 - [x] Déploiements du 2026-12-11 (4b396ff, b4debaf, 095d149, et c324430 qui n'était pas encore en ligne) : faits avec la clé SSH habituelle de la machine (`~/.ssh/id_ed25519`, accepte `django@dimatlas.com`), sans clé temporaire. Le premier rsync a supprimé 2 fichiers présents seulement sur la VPS (non identifiés ; contrôles du §5 OK).
-- [ ] Mettre DEPLOY.md à jour : accès `django@dimatlas.com` par la clé habituelle (§6 et §10 décrivent encore la clé temporaire).
+- [x] DEPLOY.md mis à jour le 2026-12-11 (accès par la clé habituelle, simulation rsync, contrôles et historique des déploiements).
 - [x] Branche `dev_texte_QURAN_local` poussée sur GitHub le 2026-12-11 (jusqu'à 095d149), avec le compte `Siabdel` (`gh auth switch`) : le compte actif `siabdel25` n'a pas les droits sur le dépôt.
 - [ ] Clé SSH `claude-deploy-dimatlas-vps` encore autorisée sur la VPS (accès root) : à retirer si inutile (non ajoutée par cette session, décision de l'utilisateur).
 - [ ] Guide de notifications pour les amis : dans PARTAGER.md §8.1 ; non validé sur téléphone.
