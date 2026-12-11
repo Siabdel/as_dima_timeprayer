@@ -30,6 +30,14 @@ function readPersisted() {
   }
 }
 
+/**
+ * Coordonnées factices renvoyées par Aladhan pour une recherche par ville
+ * (8.8888888, 7.7777777) : jamais utilisables comme position.
+ */
+function isPlaceholderCoords(lat, lon) {
+  return Math.abs(Number(lat) - 8.8888888) < 1e-4 && Math.abs(Number(lon) - 7.7777777) < 1e-4;
+}
+
 /** Construit les paramètres de requête correspondant à un lieu. */
 function locationParams(location) {
   if (!location) return {};
@@ -69,7 +77,13 @@ export const usePrayerTimesStore = defineStore('prayerTimes', {
         this.madhhab = saved.madhhab;
       }
       if (saved.location && typeof saved.location === 'object') {
-        this.location = saved.location;
+        const loc = { ...saved.location };
+        // Lieu par ville enregistré avec les coordonnées factices : on les retire.
+        if (loc.city && isPlaceholderCoords(loc.latitude, loc.longitude)) {
+          delete loc.latitude;
+          delete loc.longitude;
+        }
+        this.location = loc;
       }
     },
 
@@ -104,6 +118,7 @@ export const usePrayerTimesStore = defineStore('prayerTimes', {
       const lon = Number(data?.longitude);
       if (data?.latitude == null || data?.longitude == null) return;
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      if (isPlaceholderCoords(lat, lon)) return;
       this.location = { ...loc, latitude: lat, longitude: lon };
     },
 

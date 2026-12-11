@@ -192,12 +192,16 @@ class TestDefaultLocation:
         # Relu tel quel (objet, pas identifiant)
         assert auth_client.get(PREFS_URL).data["default_location"]["longitude"] == pytest.approx(-7.5898)
 
+    @patch("apps.prayer_times.services.timings.geocode_city", return_value=(34.0209, -6.8416))
     @patch("apps.prayer_times.services.aladhan.fetch_prayer_times")
-    def test_city_resolved_via_aladhan(self, mock_fetch, auth_client):
+    def test_city_resolved_via_aladhan(self, mock_fetch, _geocode, auth_client):
+        # Aladhan renvoie des coordonnées factices pour une ville : le
+        # géocodage doit les remplacer (sinon les notifications partent
+        # avec les horaires d'un autre lieu).
         mock_fetch.return_value = {
             "fajr": "06:30", "sunrise": "07:55", "dhuhr": "13:20", "asr": "16:05",
             "maghrib": "18:40", "isha": "20:00", "timezone": "Africa/Casablanca",
-            "latitude": 34.0209, "longitude": -6.8416,
+            "latitude": 8.8888888, "longitude": 7.7777777,
         }
         resp = auth_client.patch(
             PREFS_URL, {"default_location": {"city": "Rabat", "country": "Maroc"}}, format="json",
@@ -207,6 +211,19 @@ class TestDefaultLocation:
         assert loc["label"] == "Rabat"
         assert loc["latitude"] == pytest.approx(34.0209)
         assert loc["timezone"] == "Africa/Casablanca"
+
+    @patch("apps.prayer_times.services.aladhan.fetch_prayer_times")
+    def test_city_without_geocoding_rejected(self, mock_fetch, auth_client):
+        """Géocodage impossible : refus plutôt que les coordonnées factices d'Aladhan."""
+        mock_fetch.return_value = {
+            "fajr": "06:30", "sunrise": "07:55", "dhuhr": "13:20", "asr": "16:05",
+            "maghrib": "18:40", "isha": "20:00", "timezone": "Africa/Casablanca",
+            "latitude": 8.8888888, "longitude": 7.7777777,
+        }
+        resp = auth_client.patch(
+            PREFS_URL, {"default_location": {"city": "Rabat", "country": "Maroc"}}, format="json",
+        )
+        assert resp.status_code == 400
 
     @patch("apps.prayer_times.services.aladhan.fetch_prayer_times")
     def test_unknown_city_rejected(self, mock_fetch, auth_client):

@@ -21,6 +21,17 @@ from rest_framework.test import APIClient  # noqa: E402
 from apps.accounts.models import User, UserPreference  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def no_city_geocoding(monkeypatch):
+    """
+    Aucun appel réseau de géocodage pendant les tests : une ville n'a pas
+    de coordonnées, sauf si un test remplace `geocode_city`.
+    """
+    monkeypatch.setattr(
+        "apps.prayer_times.services.timings.geocode_city", lambda city, country="": None
+    )
+
+
 @pytest.fixture
 def user(db) -> User:
     """Utilisateur de test avec un mot de passe conforme aux validateurs."""
