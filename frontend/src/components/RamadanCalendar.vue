@@ -8,9 +8,11 @@
 // ===========================================================================
 import { ref, computed, onMounted } from 'vue';
 import { usePrayerTimesStore } from '../stores/prayerTimes';
+import { useAuthStore } from '../stores/auth';
 import { getRamadanCalendar } from '../api/prayerTimes';
 
 const store = usePrayerTimesStore();
+const auth = useAuthStore();
 const data = ref(null);
 const loading = ref(false);
 const error = ref(null);
@@ -46,8 +48,21 @@ async function load() {
   }
 }
 
-onMounted(() => {
+/** Vrai pendant la recherche du lieu (avant d'afficher « Choisissez votre position »). */
+const resolving = ref(true);
+
+onMounted(async () => {
   store.restorePersisted();
+  try {
+    // Aucun lieu dans ce navigateur : reprendre le lieu par défaut du compte.
+    if (!store.location && auth.isAuthenticated) {
+      await store.fetchToday().catch(() => {});
+    }
+    // Lieu saisi par ville : obtenir ses coordonnées.
+    await store.ensureCoords();
+  } finally {
+    resolving.value = false;
+  }
   load();
 });
 
@@ -79,7 +94,11 @@ const nextKey = computed(() => data.value?.key_dates.find((k) => k.date >= today
 
 <template>
   <div>
-    <div v-if="!coords" class="alert alert-info" role="status">
+    <div v-if="resolving && !coords" class="text-center py-5" role="status">
+      <div class="spinner-border pc-spinner" aria-hidden="true"></div>
+      <p class="text-muted mt-3 mb-0">Recherche de votre position…</p>
+    </div>
+    <div v-else-if="!coords" class="alert alert-info" role="status">
       <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>
       Choisissez votre position (avec coordonnées) pour afficher les horaires de Ramadan.
       <router-link class="alert-link" :to="{ name: 'settings' }">Ouvrir les réglages</router-link>

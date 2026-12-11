@@ -93,6 +93,40 @@ export const usePrayerTimesStore = defineStore('prayerTimes', {
     },
 
     /**
+     * Lieu saisi par ville : ajoute les coordonnées résolues par le serveur
+     * (en gardant ville et pays), pour les pages qui en ont besoin
+     * (Ramadan, Qibla, météo).
+     */
+    attachResolvedCoords(data) {
+      const loc = this.location;
+      if (!loc || !loc.city || loc.latitude != null) return;
+      const lat = Number(data?.latitude);
+      const lon = Number(data?.longitude);
+      if (data?.latitude == null || data?.longitude == null) return;
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      this.location = { ...loc, latitude: lat, longitude: lon };
+    },
+
+    /**
+     * Garantit des coordonnées pour le lieu courant : si le lieu n'est connu
+     * que par sa ville (données enregistrées avant ce correctif), recharge
+     * les horaires une fois pour obtenir les coordonnées résolues.
+     * @returns {Promise<boolean>} vrai si des coordonnées sont disponibles.
+     */
+    async ensureCoords() {
+      const loc = this.location;
+      if (!loc) return false;
+      if (loc.latitude != null && loc.longitude != null) return true;
+      if (!loc.city) return false;
+      try {
+        await this.fetch();
+      } catch {
+        return false;
+      }
+      return this.location?.latitude != null && this.location?.longitude != null;
+    },
+
+    /**
      * GET /prayer-times/ — récupère les horaires selon les paramètres fournis.
      * Les paramètres explicites (location/method/madhhab) écrasent l'état,
      * qui est ensuite préservé pour les requêtes suivantes.
@@ -119,6 +153,7 @@ export const usePrayerTimesStore = defineStore('prayerTimes', {
         const response = await getPrayerTimes(query);
         this.data = response.data;
         this.date = response.data?.date ?? null;
+        this.attachResolvedCoords(response.data);
         this.persistState();
         return this.data;
       } catch (error) {

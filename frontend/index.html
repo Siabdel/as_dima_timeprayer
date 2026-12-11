@@ -30,40 +30,79 @@
 
     <title>Salawat — Prière &amp; Coran</title>
 
-    <!-- Écran de démarrage (bref, une fois par session) aux couleurs du Maroc.
+    <!-- Écran de démarrage (une fois par session) : Bismillah aux couleurs du Maroc.
          En HTML/CSS pur pour s'afficher avant le chargement du JavaScript. -->
     <style>
       #pc-splash {
-        position: fixed; inset: 0; z-index: 2000;
+        position: fixed; inset: 0; z-index: 2000; overflow: hidden;
         display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 0.35rem; padding: 1.5rem; text-align: center;
-        color: #fff;
-        background-color: #C1272D;
+        padding: 2rem 1.25rem; text-align: center; color: #fff;
+        background-color: #04361F;
         background-image:
-          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='1' stroke-opacity='0.12'%3E%3Crect x='12' y='12' width='20' height='20'/%3E%3Cpath d='M22 7.9 36.1 22 22 36.1 7.9 22Z'/%3E%3Cpath d='M22 0v7.9M22 36.1V44M0 22h7.9M36.1 22H44'/%3E%3C/g%3E%3C/svg%3E"),
-          linear-gradient(160deg, #D8232A 0%, #B8142E 36%, #0B7A44 66%, #00803F 100%);
-        background-size: 44px 44px, cover;
-        border-bottom: 3px solid #C9A14A;
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23C9A14A' stroke-width='1' stroke-opacity='0.16'%3E%3Crect x='16' y='16' width='24' height='24'/%3E%3Crect x='16' y='16' width='24' height='24' transform='rotate(45 28 28)'/%3E%3Cpath d='M28 0v11M28 45v11M0 28h11M45 28h11'/%3E%3C/g%3E%3C/svg%3E"),
+          radial-gradient(ellipse at 50% 42%, #0E7A45 0%, #075A33 45%, #04361F 100%);
+        background-size: 56px 56px, cover;
         font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-        transition: opacity 0.4s ease;
+        transition: opacity 0.5s ease;
       }
-      #pc-splash img { width: 96px; height: 96px; margin-bottom: 0.75rem; }
-      #pc-splash .pc-splash-app { font-family: 'Amiri', serif; font-size: 2.6rem; font-weight: 700; line-height: 1.1; margin: 0; }
-      #pc-splash .pc-splash-sub { font-size: 1rem; opacity: 0.95; margin: 0 0 1rem; }
-      #pc-splash .pc-splash-company { font-size: 1.05rem; font-weight: 600; margin: 0; }
-      #pc-splash .pc-splash-meta { font-size: 0.85rem; margin: 0; }
+      /* Liserés rouges du drapeau, filet doré */
+      #pc-splash::before, #pc-splash::after {
+        content: ""; position: absolute; left: 0; right: 0; height: 10px;
+        background: #C1272D; box-shadow: 0 0 0 2px #C9A14A;
+      }
+      #pc-splash::before { top: 0; }
+      #pc-splash::after { bottom: 0; }
+      .pc-splash-star { width: 112px; height: 112px; margin-bottom: 1.25rem; animation: pc-spin 24s linear infinite; }
+      .pc-splash-bism {
+        font-family: 'Amiri', serif; font-weight: 700; direction: rtl;
+        font-size: clamp(2rem, 8vw, 3.4rem); line-height: 1.5; margin: 0;
+        color: #F3D98B; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
+        animation: pc-rise 0.9s ease-out both;
+      }
+      .pc-splash-fr {
+        font-size: clamp(0.95rem, 3.6vw, 1.15rem); font-style: italic; margin: 0.4rem 0 0; opacity: 0.95;
+        max-width: 26rem; animation: pc-rise 0.9s 0.25s ease-out both;
+      }
+      .pc-splash-sep { display: flex; align-items: center; gap: 0.6rem; margin: 1.5rem 0 1.1rem; animation: pc-rise 0.9s 0.45s ease-out both; }
+      .pc-splash-sep span { width: 56px; height: 2px; background: linear-gradient(90deg, transparent, #C9A14A); }
+      .pc-splash-sep span:last-child { transform: scaleX(-1); }
+      .pc-splash-sep i { width: 8px; height: 8px; background: #C1272D; transform: rotate(45deg); box-shadow: 0 0 0 2px #C9A14A; }
+      .pc-splash-app { font-family: 'Amiri', serif; font-size: 1.9rem; font-weight: 700; margin: 0; animation: pc-rise 0.9s 0.55s ease-out both; }
+      .pc-splash-sub { font-size: 0.95rem; margin: 0; opacity: 0.85; animation: pc-rise 0.9s 0.6s ease-out both; }
+      .pc-splash-foot {
+        position: absolute; bottom: 1.6rem; left: 0; right: 0; margin: 0;
+        font-size: 0.78rem; opacity: 0.8; line-height: 1.5;
+      }
       #pc-splash.pc-splash-hide { opacity: 0; pointer-events: none; }
-      @media (prefers-reduced-motion: reduce) { #pc-splash { transition: none; } }
+      @keyframes pc-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+      @keyframes pc-spin { to { transform: rotate(360deg); } }
+      @media (max-height: 520px) { .pc-splash-star { width: 64px; height: 64px; margin-bottom: 0.5rem; } .pc-splash-foot { position: static; margin-top: 1rem; } }
+      @media (prefers-reduced-motion: reduce) {
+        #pc-splash { transition: none; }
+        #pc-splash * { animation: none !important; }
+      }
     </style>
   </head>
   <body>
     <div id="pc-splash" role="presentation">
-      <img src="/icons/dimatlas-logo.svg" alt="" width="96" height="96" />
+      <!-- Étoile à huit branches (khatam) des zelliges marocains -->
+      <svg class="pc-splash-star" viewBox="0 0 120 120" aria-hidden="true">
+        <g fill="none" stroke="#C9A14A" stroke-width="2.5">
+          <rect x="25" y="25" width="70" height="70" />
+          <rect x="25" y="25" width="70" height="70" transform="rotate(45 60 60)" />
+          <circle cx="60" cy="60" r="22" stroke-width="1.5" />
+        </g>
+        <path fill="#C1272D" stroke="#C9A14A" stroke-width="1.2"
+              d="M60 42 64.2 55.2 78 55.2 66.9 63.4 71.1 76.6 60 68.4 48.9 76.6 53.1 63.4 42 55.2 55.8 55.2Z" />
+      </svg>
+      <p class="pc-splash-bism" lang="ar">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p>
+      <p class="pc-splash-fr">Au nom d’Allah, le Tout Miséricordieux, le Très Miséricordieux</p>
+      <div class="pc-splash-sep" aria-hidden="true"><span></span><i></i><span></span></div>
       <p class="pc-splash-app">Salawat</p>
       <p class="pc-splash-sub">Prière &amp; Coran</p>
-      <p class="pc-splash-company">DimAtlas Digital Solutions</p>
-      <p class="pc-splash-meta">Auteur : Abdelaziz Sadquaoui</p>
-      <p class="pc-splash-meta">© dimatlas.com</p>
+      <p class="pc-splash-foot">
+        DimAtlas Digital Solutions · Auteur : Abdelaziz Sadquaoui<br />© dimatlas.com
+      </p>
     </div>
     <script>
       // Une seule fois par session : pas d'écran de démarrage à chaque rechargement.
@@ -75,15 +114,15 @@
         try { sessionStorage.setItem('pc_splash_seen', '1'); } catch (e) {}
         var start = Date.now();
         window.__pcHideSplash = function () {
-          var wait = Math.max(0, 1200 - (Date.now() - start));
+          var wait = Math.max(0, 2200 - (Date.now() - start));
           setTimeout(function () {
             el.classList.add('pc-splash-hide');
-            setTimeout(function () { el.remove(); }, 450);
+            setTimeout(function () { el.remove(); }, 550);
           }, wait);
           window.__pcHideSplash = function () {};
         };
         // Sécurité : disparaît même si l'application ne démarre pas.
-        setTimeout(function () { window.__pcHideSplash(); }, 4000);
+        setTimeout(function () { window.__pcHideSplash(); }, 5000);
       })();
     </script>
     <div id="app"></div>

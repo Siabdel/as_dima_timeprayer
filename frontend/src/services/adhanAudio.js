@@ -13,8 +13,72 @@
 // rapport à l'origine de l'app, le MP3 est donc servi par le frontend.
 // ===========================================================================
 
+import { ref } from 'vue';
+
 /** Élément <audio> courant (une seule lecture à la fois, app-wide). */
 let currentAudio = null;
+
+/**
+ * Élément <audio> partagé, « déverrouillé » au premier geste de l'utilisateur.
+ * Les navigateurs (Safari iOS, Chrome Android) refusent `play()` sans geste
+ * récent : un élément déjà lu une fois pendant un geste peut ensuite être
+ * relancé par programme (message du service worker à l'heure de la prière).
+ */
+let sharedAudio = null;
+let unlocked = false;
+/** Incrémenté à chaque lecture : invalide les montées de volume précédentes. */
+let playId = 0;
+
+/** WAV silencieux très court, pour déverrouiller l'élément sans bruit. */
+const SILENT_WAV =
+  'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+
+/**
+ * Adhan en attente : la lecture a été refusée par le navigateur. L'app
+ * affiche alors un bouton « Écouter l'Adhan » (un clic suffit à le jouer).
+ * @type {import('vue').Ref<null | { url: string, options: Object }>}
+ */
+export const pendingAdhan = ref(null);
+
+function getSharedAudio() {
+  if (sharedAudio) return sharedAudio;
+  const audio = new Audio();
+  audio.preload = 'auto';
+  const release = () => {
+    if (currentAudio === audio) {
+      currentAudio = null;
+      notifyStateChange(false);
+    }
+  };
+  audio.addEventListener('ended', release);
+  audio.addEventListener('error', release);
+  sharedAudio = audio;
+  return audio;
+}
+
+/** À appeler pendant un geste (toucher, clic, touche) : déverrouille l'audio. */
+function unlockAudio() {
+  if (unlocked) return;
+  const audio = getSharedAudio();
+  if (currentAudio === audio) return; // déjà en lecture
+  audio.muted = true;
+  audio.src = SILENT_WAV;
+  const p = audio.play();
+  if (p && typeof p.then === 'function') {
+    p.then(() => {
+      unlocked = true;
+      if (currentAudio !== audio) audio.pause();
+      audio.muted = false;
+    }).catch(() => {
+      audio.muted = false;
+    });
+  }
+}
+
+/** URL d'Adhan acceptée : MP3 servi par l'app (catalogue /adhan/). */
+function isAdhanUrl(url) {
+  return typeof url === 'string' && /^\/adhan\/[\w.-]+\.mp3$/.test(url);
+}
 
 /** Callback optionnel notifiant l'UI du changement d'état (lecture/arrêt). */
 let onStateChange = null;
@@ -46,29 +110,27 @@ function notifyStateChange(playing) {
  * @returns {Promise<void>} résolue au démarrage effectif de la lecture
  */
 export function playAdhanSound(url, options = {}) {
-  // Arrête et libère la lecture précédente (une seule à la fois).
+  // Arrête la lecture précédente (une seule à la fois).
   stopAdhanSound();
-  const audio = new Audio(url);
-  audio.preload = 'auto';
+  pendingAdhan.value = null;
+  const audio = getSharedAudio();
+  const id = ++playId;
+  audio.muted = false;
+  audio.src = url;
   // Volume propre à l'Adhan (0-100), indépendant du lecteur du Coran.
   const target = clampVolume(options.volume);
   audio.volume = options.fadeIn ? 0 : target;
-  if (options.fadeIn) fadeIn(audio, target);
-  audio.addEventListener('ended', () => {
-    if (currentAudio === audio) {
-      currentAudio = null;
-      notifyStateChange(false);
-    }
-  });
-  audio.addEventListener('error', () => {
-    if (currentAudio === audio) {
-      currentAudio = null;
-      notifyStateChange(false);
-    }
-  });
   currentAudio = audio;
   notifyStateChange(true);
-  return audio.play();
+  const p = audio.play();
+  if (options.fadeIn) fadeIn(audio, target, id);
+  return Promise.resolve(p).catch((err) => {
+    if (currentAudio === audio && playId === id) {
+      currentAudio = null;
+      notifyStateChange(false);
+    }
+    throw err;
+  });
 }
 
 /** Volume 0-100 → 0..1 (défaut 1). */
@@ -79,14 +141,15 @@ function clampVolume(percent) {
 }
 
 /** Montée progressive du volume (≈ 4 s) jusqu'à la cible. */
-function fadeIn(audio, target, durationMs = 4000) {
+function fadeIn(audio, target, id, durationMs = 4000) {
   const steps = 20;
   let i = 0;
   const timer = setInterval(() => {
     i += 1;
-    if (currentAudio !== audio || i >= steps) {
+    const active = currentAudio === audio && playId === id;
+    if (!active || i >= steps) {
       clearInterval(timer);
-      if (currentAudio === audio) audio.volume = target;
+      if (active) audio.volume = target;
       return;
     }
     audio.volume = target * (i / steps);
@@ -126,14 +189,74 @@ export function stopAdhanSound() {
 }
 
 /**
- * Écoute les messages du service worker (notification push → lecture).
+ * Joue l'Adhan demandé par une notification ; si le navigateur refuse
+ * (pas de geste récent), le garde en attente pour le bouton « Écouter ».
+ */
+function playFromNotification(url, options) {
+  if (!isAdhanUrl(url)) return;
+  // Déjà en cours (push reçu puis clic sur la notification) : ne pas relancer.
+  if (currentAudio && currentAudio.src.endsWith(url) && !currentAudio.paused) return;
+  playAdhanSound(url, options).catch(() => {
+    pendingAdhan.value = { url, options };
+  });
+}
+
+/** Bouton « Écouter l'Adhan » : lecture pendant le geste de l'utilisateur. */
+export function playPendingAdhan() {
+  const pending = pendingAdhan.value;
+  if (!pending) return;
+  pendingAdhan.value = null;
+  playAdhanSound(pending.url, pending.options).catch(() => {});
+}
+
+/** Ferme le bouton « Écouter l'Adhan » sans jouer. */
+export function dismissPendingAdhan() {
+  pendingAdhan.value = null;
+}
+
+/**
+ * Écoute les messages du service worker (notification push → lecture),
+ * déverrouille l'audio au premier geste et lit l'Adhan demandé dans l'URL
+ * (`/?adhan=/adhan/xxx.mp3`, app ouverte par un clic sur la notification).
  * À appeler UNE fois au montage de l'app (App.vue).
- * Les navigateurs exigent une interaction utilisateur avant de jouer un
- * son : si le navigateur refuse (NotAllowedError), la notification reste
- * affichée sans son — comportement dégradé acceptable.
  */
 export function initAdhanPushListener() {
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  if (typeof window === 'undefined') return;
+
+  const onGesture = () => {
+    unlockAudio();
+    if (unlocked) {
+      window.removeEventListener('pointerdown', onGesture, true);
+      window.removeEventListener('keydown', onGesture, true);
+    }
+  };
+  window.addEventListener('pointerdown', onGesture, true);
+  window.addEventListener('keydown', onGesture, true);
+
+  // App ouverte depuis la notification : Adhan passé dans l'URL.
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const url = params.get('adhan');
+    if (url) {
+      const options = {
+        volume: Number(params.get('volume') ?? 100),
+        fadeIn: params.get('fade') === '1',
+      };
+      params.delete('adhan');
+      params.delete('volume');
+      params.delete('fade');
+      const qs = params.toString();
+      window.history.replaceState(
+        window.history.state, '',
+        window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash
+      );
+      playFromNotification(url, options);
+    }
+  } catch {
+    /* URL illisible : ignorée */
+  }
+
+  if (!('serviceWorker' in navigator)) return;
   navigator.serviceWorker.addEventListener('message', (event) => {
     const data = event.data;
     if (!data || data.type !== 'PLAY_ADHAN') return;
@@ -142,13 +265,9 @@ export function initAdhanPushListener() {
       return;
     }
     if (!data.soundUrl) return;
-    // Lecture en aval de l'interaction utilisateur : certaines policies
-    // autorisent la lecture car la notification a été affichée par le SW.
-    playAdhanSound(data.soundUrl, {
+    playFromNotification(data.soundUrl, {
       volume: data.volume,
       fadeIn: data.fadeIn === true,
-    }).catch(() => {
-      /* autoplay refusé : la notification est visible sans son */
     });
   });
 }

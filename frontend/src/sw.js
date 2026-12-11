@@ -94,7 +94,12 @@ self.addEventListener('push', (event) => {
         type: 'window',
         includeUncontrolled: true,
       });
-      for (const win of windows) {
+      // Une seule fenêtre joue le son : de préférence celle qui est visible.
+      const win =
+        windows.find((w) => w.focused) ||
+        windows.find((w) => w.visibilityState === 'visible') ||
+        windows[0];
+      if (win) {
         win.postMessage({
           type: 'PLAY_ADHAN',
           soundUrl,
@@ -102,7 +107,6 @@ self.addEventListener('push', (event) => {
           volume: payload.data?.volume ?? 100,
           fadeIn: payload.data?.fade_in === true,
         });
-        break; // une seule fenêtre joue le son
       }
     })()
   );
@@ -113,7 +117,14 @@ self.addEventListener('push', (event) => {
 // ---------------------------------------------------------------------------
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = new URL('/', self.location.origin).href;
+  const data = event.notification.data || {};
+  // Adhan de la notification : rejoué dans l'app au clic (le clic est un
+  // geste de l'utilisateur, la lecture est alors autorisée).
+  const soundUrl =
+    typeof data.sound_url === 'string' && /^\/adhan\/[\w.-]+\.mp3$/.test(data.sound_url)
+      ? data.sound_url
+      : null;
+  const root = new URL('/', self.location.origin).href;
 
   event.waitUntil(
     (async () => {
@@ -121,14 +132,28 @@ self.addEventListener('notificationclick', (event) => {
         type: 'window',
         includeUncontrolled: true,
       });
-      for (const win of windows) {
-        if (win.url === target && 'focus' in win) {
-          await win.focus();
-          return;
+      const win = windows.find((w) => w.url.startsWith(root)) || null;
+      if (win && 'focus' in win) {
+        await win.focus();
+        if (soundUrl) {
+          win.postMessage({
+            type: 'PLAY_ADHAN',
+            soundUrl,
+            alertMode: 'full',
+            volume: data.volume ?? 100,
+            fadeIn: data.fade_in === true,
+          });
         }
+        return;
       }
       if (self.clients.openWindow) {
-        await self.clients.openWindow(target);
+        const target = new URL('/', self.location.origin);
+        if (soundUrl) {
+          target.searchParams.set('adhan', soundUrl);
+          target.searchParams.set('volume', String(data.volume ?? 100));
+          if (data.fade_in === true) target.searchParams.set('fade', '1');
+        }
+        await self.clients.openWindow(target.href);
       }
     })()
   );

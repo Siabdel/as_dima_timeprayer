@@ -62,6 +62,16 @@ const displayLocation = computed(() => {
 /** Date hégirienne formatée (« 10 Joumada al-Oula 1446 »). */
 const hijriLabel = computed(() => formatHijri(prayerStore.data?.hijri_date));
 
+/** Date grégorienne des horaires affichés (« jeudi 11 décembre 2026 »). */
+const gregorianLabel = computed(() => {
+  const iso = prayerStore.data?.date || prayerStore.date;
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+  const label = new Intl.DateTimeFormat('fr-FR', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  }).format(new Date(`${iso}T12:00:00`));
+  return label.charAt(0).toUpperCase() + label.slice(1);
+});
+
 /** Message d'erreur à afficher (contrat : error.response.data.error.message). */
 const errorMessage = computed(() => {
   const err = prayerStore.error;
@@ -276,11 +286,16 @@ onMounted(async () => {
           class="pc-hijri-banner text-center mb-4"
           role="status"
         >
-          <i class="bi bi-moon-stars me-2" aria-hidden="true"></i>
-          <span>{{ hijriLabel }}</span>
-          <span class="arabic-text d-block mt-1" lang="ar">
-            {{ prayerStore.data?.hijri_date?.month?.name_ar ?? '' }}
-          </span>
+          <div class="pc-date-col">
+            <span><i class="bi bi-moon-stars me-2" aria-hidden="true"></i>{{ hijriLabel }}</span>
+            <span class="arabic-text d-block mt-1" lang="ar">
+              {{ prayerStore.data?.hijri_date?.month?.name_ar ?? '' }}
+            </span>
+          </div>
+          <div v-if="gregorianLabel" class="pc-date-col pc-date-greg">
+            <span><i class="bi bi-calendar3 me-2" aria-hidden="true"></i>{{ gregorianLabel }}</span>
+            <span class="d-block mt-1 pc-date-sub">Calendrier grégorien</span>
+          </div>
         </div>
 
         <!-- Alerte données en cache périmées -->
@@ -328,6 +343,36 @@ onMounted(async () => {
   border-radius: 0.75rem;
   padding: 0.75rem 1rem;
   font-weight: 600;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+}
+
+.pc-date-col {
+  flex: 1 1 12rem;
+}
+
+/* Séparateur vertical entre les deux calendriers (horizontal sur mobile) */
+.pc-date-greg {
+  border-left: 1px solid rgba(255, 255, 255, 0.45);
+  padding-left: 1.5rem;
+}
+
+.pc-date-sub {
+  font-weight: 400;
+  font-size: 0.85rem;
+  opacity: 0.9;
+}
+
+@media (max-width: 575.98px) {
+  .pc-date-greg {
+    border-left: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.45);
+    padding-left: 0;
+    padding-top: 0.5rem;
+  }
 }
 
 .pc-spinner {

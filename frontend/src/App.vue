@@ -5,7 +5,12 @@
 import { onMounted, ref } from 'vue';
 import { useFlashStore } from './stores/flash';
 import { useQuranPlayerStore } from './stores/quranPlayer';
-import { initAdhanPushListener } from './services/adhanAudio';
+import {
+  initAdhanPushListener,
+  pendingAdhan,
+  playPendingAdhan,
+  dismissPendingAdhan,
+} from './services/adhanAudio';
 import { initPwaInstall } from './services/pwaInstall';
 import InstallPrompt from './components/InstallPrompt.vue';
 import AudioPlayer from './components/AudioPlayer.vue';
@@ -117,6 +122,16 @@ onMounted(() => {
          L'état vit dans le store → la lecture continue d'une page à l'autre. -->
     <AudioPlayer v-if="quranPlayer.audioUrl" />
 
+    <!-- Adhan refusé par le navigateur (aucun geste récent) : un toucher suffit -->
+    <div v-if="pendingAdhan" class="pc-adhan-pending shadow" role="alertdialog"
+         aria-label="Heure de la prière">
+      <button type="button" class="btn btn-lg pc-adhan-play" @click="playPendingAdhan">
+        <i class="bi bi-volume-up-fill me-2" aria-hidden="true"></i>Écouter l'Adhan
+      </button>
+      <button type="button" class="btn-close btn-close-white ms-2" aria-label="Fermer"
+              @click="dismissPendingAdhan"></button>
+    </div>
+
     <!-- Élément <audio> UNIQUE de l'application : invisible, rendu au niveau
          racine (jamais démonté en naviguant), piloté par le store. -->
     <audio ref="audioEl" preload="metadata" crossorigin="anonymous" class="d-none"></audio>
@@ -124,6 +139,32 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.pc-adhan-pending {
+  position: fixed;
+  left: 50%;
+  bottom: 6rem;
+  transform: translateX(-50%);
+  z-index: 1080;
+  display: flex;
+  align-items: center;
+  padding: 0.6rem 0.9rem;
+  border-radius: 999px;
+  background: #075A33;
+  border: 2px solid #C9A14A;
+  max-width: calc(100vw - 32px);
+}
+
+.pc-adhan-play {
+  color: #fff;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pc-adhan-play:hover,
+.pc-adhan-play:focus {
+  color: #F3D98B;
+}
+
 .pc-brand { display: flex; align-items: center; }
 .pc-brand-text { display: flex; flex-direction: column; line-height: 1.05; }
 .pc-brand-name { font-family: 'Amiri', serif; font-weight: 700; font-size: 1.55rem; letter-spacing: 0.01em; }

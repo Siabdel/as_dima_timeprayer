@@ -26,6 +26,10 @@ class PrayerTimesSerializer(serializers.Serializer):
     isha = serializers.CharField()
     hijri_date = HijriDateSerializer()
     timezone = serializers.CharField()
+    # Coordonnées résolues par Aladhan (utiles quand le lieu est une ville :
+    # le calendrier de Ramadan, la Qibla et la météo demandent des coordonnées).
+    latitude = serializers.FloatField(required=False, allow_null=True, default=None)
+    longitude = serializers.FloatField(required=False, allow_null=True, default=None)
 
     # Métadonnées ajoutées par la vue
     location = serializers.DictField()
