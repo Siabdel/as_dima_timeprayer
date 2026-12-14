@@ -278,6 +278,8 @@ curl -s "$U/api/v1/prayer-times/?city=Casablanca&country=Maroc&method=21" | head
 curl -s "$U/api/v1/prayer-times/?city=Casablanca&country=Maroc&method=21" \
   | grep -o '"latitude":[^,]*,"longitude":[^,]*'            # ≈ 33.59, -7.61 (jamais 8.8888888, 7.7777777)
 curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" $U/admin/synthese/   # 302 vers /admin/login/
+curl -s -o /dev/null -w "%{http_code}\n" $U/static/accounts/qrcode.min.js     # 200 (QR de /admin/invitation/)
+curl -s -X POST -H "Content-Type: application/json" -d '{}' $U/api/v1/auth/device/   # 403 invite_required
 curl -s "$U/api/v1/weather/?city=Casablanca" | head -c 150
 curl -s "$U/api/v1/events/france/?year=2026" | head -c 100
 curl -s "$U/api/v1/library/duas/" | head -c 40                        # "count":19 (sinon : seed_library, §3.4)
@@ -296,8 +298,8 @@ $SSHO django@dimatlas.com 'cd /opt/salawat && docker compose -f docker-compose.p
 
 Ou dans le navigateur : <https://salawat.dimatlas.com/admin/synthese/> (compte admin, voir [§7](#7-compte-administrateur-django)).
 
-Puis sur un téléphone : ouvrir le site (un compte anonyme est créé automatiquement pour
-l'appareil, il n'y a plus d'inscription), choisir un lieu, installer la PWA, activer les
+Puis sur un téléphone : ouvrir le lien d'invitation (QR de `/admin/invitation/` ; un compte
+anonyme est alors créé pour l'appareil, il n'y a pas d'inscription), choisir un lieu, installer la PWA, activer les
 notifications (Réglages) et envoyer la notification de test. Sur la page de synthèse,
 « prêts pour l'Adhan » doit alors passer à 1.
 
@@ -328,6 +330,7 @@ notifications (Réglages) et envoyer la notification de test. Sur la page de syn
 | 2026-11-25 | — | Mise en ligne initiale |
 | 2026-11-30 | 6abec1e … | Lieu enregistré sur le compte, scanner de notifications autonome, identité visuelle |
 | 2026-12-11 | e5f7d12 … 095d149 | En-tête Maroc, compte anonyme par appareil (c324430), écran Bismillah, date grégorienne, Ramadan, Adhan plus fiable, géocodage des villes (b4debaf), page de synthèse admin |
+| 2026-12-14 | 501dffa … c0daffa | Accès sur invitation (QR dans `/admin/invitation/`), réglages allégés, section « Installer l'application », alerte « scanner arrêté » dans la synthèse |
 
 Les utilisateurs de la PWA reçoivent la nouvelle version à leur prochaine ouverture
 (service worker avec `skipWaiting`).
@@ -351,12 +354,20 @@ le public utilise un compte anonyme par appareil (`POST /api/v1/auth/device/`).
 de l'admin) : appareils, abonnements push, appareils prêts pour l'Adhan, envois sur 24 h / 7 j,
 alertes en cas de panne silencieuse (abonnés présents mais aucun envoi depuis 24 h).
 
-## 8. Partager l'app (QR code)
+## 8. Partager l'app (QR code d'invitation)
 
-- Dans l'app : **Réglages → Partager l'application** (QR code, bouton Partager du téléphone,
-  copie du lien, téléchargement du QR). Le QR encode l'adresse du site ouvert.
-- QR autonome : `qrcode` (npm) —
-  `node -e "require('qrcode').toFile('qr.png','https://salawat.dimatlas.com/',{width:800,margin:3})"`.
+L'application est **sur invitation** depuis le 2026-12-14 (`INVITE_REQUIRED`, vrai par défaut) :
+un nouvel appareil n'obtient un compte qu'avec le lien `https://salawat.dimatlas.com/?invite=CODE`.
+
+- QR et lien : **<https://salawat.dimatlas.com/admin/invitation/>** (compte admin), lien aussi
+  depuis l'accueil de l'admin. Le code change tous les 3 jours (`INVITE_PERIOD_DAYS`, à 00:00 UTC) ;
+  celui de la période précédente reste accepté, donc un QR partagé vaut 3 à 6 jours. La page
+  indique la date de fin.
+- Les appareils déjà enregistrés gardent leur accès. Sans code valide, l'app affiche
+  « Application sur invitation ».
+- Rouvrir l'app à tous : `INVITE_REQUIRED=false` dans `/opt/salawat/.env`, puis
+  `docker compose … up -d backend`.
+- Changer `SECRET_KEY` change aussi les codes d'invitation (les anciens QR deviennent invalides).
 - Installation côté amis : [PARTAGER.md](PARTAGER.md) §7.
 
 ## 9. Sauvegardes

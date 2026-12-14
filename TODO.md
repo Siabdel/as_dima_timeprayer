@@ -23,20 +23,21 @@
 - [x] **Demande 5 — Identité visuelle** (déployé 2026-11-30) : en-tête rouge du drapeau avec liseré vert, logo provisoire (`public/icons/dimatlas-logo.svg`, étoile verte), « DimAtlas Digital Solutions » ; pied de page « © DimAtlas Digital Solutions · dimatlas.com · Auteur : Abdelaziz Sadquaoui » ; écran de démarrage rouge et vert (1,2 s, une fois par session, dans `index.html`).
 - [ ] Remplacer le logo provisoire par le logo définitif de DimAtlas s'il en existe un. Les icônes de l'app (écran d'accueil du téléphone) restent celles de Salawat.
 
-- [x] Réglages : section « Installer l'application » toujours accessible (même après « Plus tard ») : bouton Android, étapes iPhone, ou consigne générale ; confirmation si déjà installée. Bannière globale masquée sur /settings (2026-12-14, non déployé).
+- [x] Réglages : section « Installer l'application » toujours accessible (même après « Plus tard ») : bouton Android, étapes iPhone, ou consigne générale ; confirmation si déjà installée. Bannière globale masquée sur /settings (déployé 2026-12-14, c0daffa).
 
 - [x] Écran de démarrage Bismillah (arabe + français), vert / rouge / or, étoile de zellige ; couleur de lancement PWA verte (déployé 2026-12-11).
 - [x] Accueil : date grégorienne à côté de la date hégirienne (déployé 2026-12-11).
 - [x] Admin : page « Synthèse » `/admin/synthese/` (appareils, abonnements push, prêts pour l'Adhan, envois 24 h / 7 j, alertes), lien en tête de l'accueil de l'admin — déployé 2026-12-11 (095d149).
-- [x] Synthèse : alerte « le scanner des notifications ne passe plus » si aucun passage depuis 15 min (heartbeat Redis écrit par `scan_prayer_notifications`) + ligne « Dernier passage du scanner » (2026-12-14, non déployé). Juste après le déploiement, l'alerte peut s'afficher jusqu'au premier passage (≤ 5 min).
+- [x] Synthèse : alerte « le scanner des notifications ne passe plus » si aucun passage depuis 15 min (heartbeat Redis écrit par `scan_prayer_notifications`) + ligne « Dernier passage du scanner » (déployé 2026-12-14, c0daffa). Juste après le déploiement, l'alerte peut s'afficher jusqu'au premier passage (≤ 5 min).
 
-- [x] **Accès sur invitation** (2026-12-14, non déployé) : un nouvel appareil n'obtient un compte qu'avec le code du lien `/?invite=CODE` ; code dérivé de `SECRET_KEY`, renouvelé tous les 3 jours (celui de la période précédente reste accepté : un QR vaut 3 à 6 jours). Appareils déjà enregistrés non concernés. QR et lien sur `/admin/invitation/` (staff), lien depuis l'accueil de l'admin. Variables `INVITE_REQUIRED` (défaut true) et `INVITE_PERIOD_DAYS`.
-- [x] **Réglages allégés** (2026-12-14, non déployé) : appareils anonymes = Ma position, Installer, Son de l'Adhan, Notifications push. Calcul, préférences par prière, fuseau/langue, alertes avancées, audio du Coran et « Dernières notifications » réservés aux comptes staff (`is_staff` dans `/auth/me/`). Carte publique « Partager l'application » supprimée (QR dans l'admin).
+- [x] **Accès sur invitation** (déployé 2026-12-14, c0daffa) : un nouvel appareil n'obtient un compte qu'avec le code du lien `/?invite=CODE` ; code dérivé de `SECRET_KEY`, renouvelé tous les 3 jours (celui de la période précédente reste accepté : un QR vaut 3 à 6 jours). Appareils déjà enregistrés non concernés. QR et lien sur `/admin/invitation/` (staff), lien depuis l'accueil de l'admin. Variables `INVITE_REQUIRED` (défaut true) et `INVITE_PERIOD_DAYS`.
+- [x] **Réglages allégés** (déployé 2026-12-14, c0daffa) : appareils anonymes = Ma position, Installer, Son de l'Adhan, Notifications push. Calcul, préférences par prière, fuseau/langue, alertes avancées, audio du Coran et « Dernières notifications » réservés aux comptes staff (`is_staff` dans `/auth/me/`). Carte publique « Partager l'application » supprimée (QR dans l'admin).
 - [x] Abonnement push : un nouvel abonnement active `notifications_enabled` (l'interrupteur global n'est plus visible).
 - [ ] Données publiques de l'API (horaires, Coran, météo) toujours accessibles sans compte : seule l'app est fermée. Passer l'API en `IsAuthenticated` si l'on veut une fermeture complète.
 - [ ] Choix du récitateur et favoris Coran : n'étaient que dans Réglages, désormais cachés aux anonymes (récitateur par défaut). À remettre ailleurs si besoin.
 - [ ] Tests E2E : lancer le backend avec `INVITE_REQUIRED=false` (ils créent des appareils sans code).
-- [ ] Après déploiement : ajouter `INVITE_REQUIRED=true` (ou rien, c'est le défaut) au `.env` de la VPS, `collectstatic` (bundle `accounts/qrcode.min.js`), puis tester `/admin/invitation/` et un nouvel appareil avec le QR.
+- [x] Déployé le 2026-12-14 : invitation exigée (défaut, rien dans le `.env`), `qrcode.min.js` servi (200), nouvel appareil sans code → 403 `invite_required`.
+- [ ] Tester sur un téléphone neuf : scanner le QR de `/admin/invitation/` (code renouvelé le 15/12 à 00:00 UTC, l'actuel vaut jusqu'au 18/12).
 
 ## À vérifier (non testé dans un navigateur)
 - [ ] Suivi verset/mot : tester avec plusieurs récitateurs (certains n'ont peut-être pas de `timestamps`/`segments`).
