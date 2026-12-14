@@ -10,6 +10,7 @@ import './assets/styles/main.scss';
 import App from './App.vue';
 import router from './router';
 import { useAuthStore } from './stores/auth';
+import { captureInviteFromUrl } from './api/client';
 
 // JavaScript de Bootstrap (collapse de la navbar, etc.) — bundle Popper inclus.
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
@@ -26,6 +27,8 @@ app.use(router);
 //    au plus quelques secondes, l'app reste utilisable hors ligne ;
 //  - lancements suivants : montage immédiat, renouvellement en arrière-plan.
 async function start() {
+  // Lien d'invitation (QR code) : code gardé pour la création du compte.
+  captureInviteFromUrl();
   const auth = useAuthStore();
   const session = auth.ensureSession().catch(() => null);
   if (!auth.isAuthenticated) {
@@ -33,6 +36,13 @@ async function start() {
   }
 
   app.mount('#app');
+
+  // Le routeur a lu l'adresse avant captureInviteFromUrl : on retire le
+  // code d'invitation de la barre d'adresse une fois la navigation prête.
+  router.isReady().then(() => {
+    const { invite, ...query } = router.currentRoute.value.query;
+    if (invite !== undefined) router.replace({ query });
+  });
 
   // Écran de démarrage (index.html) : masqué une fois l'application montée.
   window.__pcHideSplash?.();

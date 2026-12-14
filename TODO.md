@@ -30,6 +30,14 @@
 - [x] Admin : page « Synthèse » `/admin/synthese/` (appareils, abonnements push, prêts pour l'Adhan, envois 24 h / 7 j, alertes), lien en tête de l'accueil de l'admin — déployé 2026-12-11 (095d149).
 - [x] Synthèse : alerte « le scanner des notifications ne passe plus » si aucun passage depuis 15 min (heartbeat Redis écrit par `scan_prayer_notifications`) + ligne « Dernier passage du scanner » (2026-12-14, non déployé). Juste après le déploiement, l'alerte peut s'afficher jusqu'au premier passage (≤ 5 min).
 
+- [x] **Accès sur invitation** (2026-12-14, non déployé) : un nouvel appareil n'obtient un compte qu'avec le code du lien `/?invite=CODE` ; code dérivé de `SECRET_KEY`, renouvelé tous les 3 jours (celui de la période précédente reste accepté : un QR vaut 3 à 6 jours). Appareils déjà enregistrés non concernés. QR et lien sur `/admin/invitation/` (staff), lien depuis l'accueil de l'admin. Variables `INVITE_REQUIRED` (défaut true) et `INVITE_PERIOD_DAYS`.
+- [x] **Réglages allégés** (2026-12-14, non déployé) : appareils anonymes = Ma position, Installer, Son de l'Adhan, Notifications push. Calcul, préférences par prière, fuseau/langue, alertes avancées, audio du Coran et « Dernières notifications » réservés aux comptes staff (`is_staff` dans `/auth/me/`). Carte publique « Partager l'application » supprimée (QR dans l'admin).
+- [x] Abonnement push : un nouvel abonnement active `notifications_enabled` (l'interrupteur global n'est plus visible).
+- [ ] Données publiques de l'API (horaires, Coran, météo) toujours accessibles sans compte : seule l'app est fermée. Passer l'API en `IsAuthenticated` si l'on veut une fermeture complète.
+- [ ] Choix du récitateur et favoris Coran : n'étaient que dans Réglages, désormais cachés aux anonymes (récitateur par défaut). À remettre ailleurs si besoin.
+- [ ] Tests E2E : lancer le backend avec `INVITE_REQUIRED=false` (ils créent des appareils sans code).
+- [ ] Après déploiement : ajouter `INVITE_REQUIRED=true` (ou rien, c'est le défaut) au `.env` de la VPS, `collectstatic` (bundle `accounts/qrcode.min.js`), puis tester `/admin/invitation/` et un nouvel appareil avec le QR.
+
 ## À vérifier (non testé dans un navigateur)
 - [ ] Suivi verset/mot : tester avec plusieurs récitateurs (certains n'ont peut-être pas de `timestamps`/`segments`).
 - [ ] Cache audio : `crossorigin="anonymous"` sur le `<audio>` ; vérifier que chaque hôte audio de récitateur envoie du CORS (sinon repli sans cache).

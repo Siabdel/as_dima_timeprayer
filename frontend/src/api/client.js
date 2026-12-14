@@ -73,6 +73,51 @@ function clearDeviceSecret() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Invitation : l'application est sur invitation. Le lien du QR code
+// (« /?invite=CODE ») apporte un code, gardé ici jusqu'à la création du
+// compte de l'appareil, seul moment où le backend l'exige.
+// ---------------------------------------------------------------------------
+const INVITE_KEY = 'pc_invite';
+
+/** Lit « ?invite= » dans l'adresse, le garde et le retire de la barre d'adresse. */
+export function captureInviteFromUrl() {
+  try {
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get('invite');
+    if (!code) return;
+    window.localStorage.setItem(INVITE_KEY, code);
+    url.searchParams.delete('invite');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  } catch {
+    /* stockage indisponible : le code est perdu, l'écran d'invitation s'affichera */
+  }
+}
+
+function getInvite() {
+  try {
+    return window.localStorage.getItem(INVITE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function clearInvite() {
+  try {
+    window.localStorage.removeItem(INVITE_KEY);
+  } catch {
+    /* rien à faire */
+  }
+}
+
+/** Vrai si le backend a refusé un nouvel appareil faute d'invitation valide. */
+export function isInviteRequiredError(error) {
+  return (
+    error?.response?.status === 403 &&
+    error.response.data?.error?.code === 'invite_required'
+  );
+}
+
 // Promesse partagée : plusieurs appels simultanés n'ouvrent qu'une session.
 let devicePromise = null;
 
@@ -107,15 +152,17 @@ export function deviceSession() {
         await refreshTokens(previous.refresh).catch(() => clearTokens());
       }
       const access = getTokens()?.access;
+      const body = { invite: getInvite() || undefined };
       const { data } = await axios.post(
         url,
-        {},
+        body,
         access ? { headers: { Authorization: `Bearer ${access}` } } : undefined
       ).catch((error) => {
         // Ancien jeton expiré : on crée simplement un nouvel appareil.
-        if (access && error.response?.status === 401) return axios.post(url, {});
+        if (access && error.response?.status === 401) return axios.post(url, body);
         throw error;
       });
+      clearInvite();
       setDeviceSecret(data.device_secret);
       const tokens = { access: data.access, refresh: data.refresh };
       setTokens(tokens);

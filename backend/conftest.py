@@ -22,6 +22,12 @@ from apps.accounts.models import User, UserPreference  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
+def invite_not_required(settings):
+    """Accès sur invitation désactivé par défaut ; les tests dédiés le réactivent."""
+    settings.INVITE_REQUIRED = False
+
+
+@pytest.fixture(autouse=True)
 def no_city_geocoding(monkeypatch):
     """
     Aucun appel réseau de géocodage pendant les tests : une ville n'a pas

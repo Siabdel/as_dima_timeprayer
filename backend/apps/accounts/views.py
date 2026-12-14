@@ -10,10 +10,11 @@ import hashlib
 import secrets
 import uuid
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import generics, permissions, status
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
@@ -22,6 +23,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from config.throttles import DeviceRateThrottle
 
+from .invitations import is_valid_invite
 from .models import Device, User, UserPreference
 from .serializers import UserPreferenceSerializer, UserSerializer
 
@@ -43,7 +45,9 @@ class DeviceSessionView(APIView):
       → 200 {access, refresh}. Secret inconnu → 401 (l'appareil en recrée un).
     - Corps vide, requête authentifiée par un ancien compte e-mail (non admin)
       → l'appareil est rattaché à ce compte : ses préférences sont conservées.
-    - Corps vide sinon → nouveau compte anonyme.
+    - Corps vide sinon → nouveau compte anonyme, seulement avec un code
+      d'invitation valide (``{"invite": "..."}``) si INVITE_REQUIRED ;
+      sinon 403 ``invite_required``.
     Ces deux derniers cas renvoient 201 {device_secret, access, refresh} ;
     le secret n'est transmis qu'une seule fois.
     """
@@ -70,8 +74,15 @@ class DeviceSessionView(APIView):
             return Response(_tokens_for(device.user))
 
         current = request.user
+        attach = current.is_authenticated and not current.is_staff
+        if not attach and settings.INVITE_REQUIRED and not is_valid_invite(request.data.get("invite")):
+            # « code » dans le corps : le handler d'erreurs le reprend tel quel.
+            raise PermissionDenied({
+                "detail": "Application sur invitation : demandez un lien ou un QR code récent.",
+                "code": "invite_required",
+            })
         with transaction.atomic():
-            if current.is_authenticated and not current.is_staff:
+            if attach:
                 user = current  # ancien compte e-mail : on garde ses données
             else:
                 user = User.objects.create_user(

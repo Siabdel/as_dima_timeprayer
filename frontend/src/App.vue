@@ -5,6 +5,7 @@
 import { onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { useFlashStore } from './stores/flash';
+import { useAuthStore } from './stores/auth';
 import { useQuranPlayerStore } from './stores/quranPlayer';
 import {
   initAdhanPushListener,
@@ -18,6 +19,7 @@ import AudioPlayer from './components/AudioPlayer.vue';
 
 const route = useRoute();
 const flash = useFlashStore();
+const auth = useAuthStore();
 const quranPlayer = useQuranPlayerStore();
 
 const currentYear = new Date().getFullYear();
@@ -106,9 +108,27 @@ onMounted(() => {
         <span class="flex-grow-1">{{ flash.message.text }}</span>
         <button type="button" class="btn-close" aria-label="Fermer" @click="flash.clear()"></button>
       </div>
-      <!-- Bannière masquée dans les Réglages, qui ont leur propre section -->
-      <InstallPrompt v-if="route.name !== 'settings'" />
-      <router-view />
+      <!-- Application sur invitation : nouvel appareil sans code valide -->
+      <div v-if="auth.inviteRequired && !auth.isAuthenticated"
+           class="card shadow-sm mx-auto text-center pc-invite-gate" role="alert">
+        <div class="card-body p-4">
+          <i class="bi bi-envelope-paper-heart fs-1 text-success" aria-hidden="true"></i>
+          <h1 class="h4 mt-2">Application sur invitation</h1>
+          <p class="mb-2">
+            Pour utiliser Salawat sur cet appareil, scannez le QR code d'invitation
+            ou ouvrez le lien qu'on vous a partagé.
+          </p>
+          <p class="small text-muted mb-0">
+            Un lien d'invitation n'est valable que quelques jours : s'il a expiré,
+            demandez-en un nouveau à la personne qui vous l'a envoyé.
+          </p>
+        </div>
+      </div>
+      <template v-else>
+        <!-- Bannière masquée dans les Réglages, qui ont leur propre section -->
+        <InstallPrompt v-if="route.name !== 'settings'" />
+        <router-view />
+      </template>
     </main>
 
     <!-- Footer : éditeur, auteur ; aucun suivi, aucune publicité -->
@@ -142,6 +162,9 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.pc-invite-gate {
+  max-width: 32rem;
+}
 .pc-adhan-pending {
   position: fixed;
   left: 50%;

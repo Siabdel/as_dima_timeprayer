@@ -13,6 +13,7 @@ from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import UserPreference
 from config.throttles import NotificationTestRateThrottle
 
 from . import adhan_sounds
@@ -81,6 +82,11 @@ class SubscribeView(APIView):
         if created:
             subscription.renewed_at = subscription.created_at
             subscription.save(update_fields=["renewed_at"])
+            # Nouvel abonnement = l'utilisateur veut l'Adhan : on active les
+            # notifications du compte (seul interrupteur visible dans l'app).
+            UserPreference.objects.update_or_create(
+                user=request.user, defaults={"notifications_enabled": True}
+            )
 
         return Response(
             {"status": "subscribed", "endpoint": subscription.endpoint},

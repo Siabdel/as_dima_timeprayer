@@ -3,17 +3,21 @@
 // reçoit un compte anonyme au premier lancement (voir api/client.js).
 import { defineStore } from 'pinia';
 import * as authApi from '../api/auth';
-import { getTokens, deviceSession } from '../api/client';
+import { getTokens, deviceSession, isInviteRequiredError } from '../api/client';
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    user: null, // { id, email, first_name, last_name }
+    user: null, // { id, email, first_name, last_name, is_staff }
     tokens: getTokens(), // { access, refresh } | null
+    /** Nouvel appareil refusé : pas de code d'invitation valide (app sur invitation). */
+    inviteRequired: false,
   }),
 
   getters: {
     /** Vrai si l'appareil a une session (jetons présents). */
     isAuthenticated: (state) => Boolean(state.tokens?.access),
+    /** Administrateur (réglages avancés visibles). */
+    isStaff: (state) => state.user?.is_staff === true,
   },
 
   actions: {
@@ -23,8 +27,14 @@ export const useAuthStore = defineStore('auth', {
      * l'application reste utilisable avec ses réglages locaux.
      */
     async ensureSession() {
-      this.tokens = await deviceSession();
-      return this.tokens;
+      try {
+        this.tokens = await deviceSession();
+        this.inviteRequired = false;
+        return this.tokens;
+      } catch (error) {
+        if (isInviteRequiredError(error)) this.inviteRequired = true;
+        throw error;
+      }
     },
 
     /** Charge (ou recharge) le profil de l'appareil. */

@@ -5,9 +5,12 @@ Une seule page de chiffres pour voir d'un coup d'œil si l'Adhan peut partir
 (appareils abonnés, lieux enregistrés, envois récents) et repérer une panne
 silencieuse (abonnés présents mais aucun envoi depuis 24 h).
 Réservée aux comptes staff (`admin.site.admin_view`).
+
+Page « Invitation » : QR code du lien d'invitation courant (voir invitations.py).
 """
 from datetime import datetime, timedelta, timezone as dt_timezone
 
+from django.conf import settings
 from django.contrib import admin
 from django.core.cache import cache
 from django.db.models import Count
@@ -17,6 +20,7 @@ from django.utils import timezone
 from apps.notifications.models import PrayerNotificationLog, PushSubscription
 from apps.notifications.tasks import SCAN_HEARTBEAT_KEY
 
+from .invitations import current_invite
 from .models import Device, User, UserPreference
 
 # Le scanner passe toutes les 5 minutes : au-delà de 3 passages manqués,
@@ -138,3 +142,18 @@ def synthese_view(request):
         "stats": collect_stats(),
     }
     return TemplateResponse(request, "admin/salawat_synthese.html", context)
+
+
+def invitation_view(request):
+    """GET /admin/invitation/ : QR code du lien d'invitation courant (staff)."""
+    invite = current_invite()
+    base = settings.FRONTEND_URL or request.build_absolute_uri("/").rstrip("/")
+    context = {
+        **admin.site.each_context(request),
+        "title": "Invitation",
+        "invite": invite,
+        "invite_url": f"{base}/?invite={invite['code']}",
+        "invite_required": settings.INVITE_REQUIRED,
+        "period_days": settings.INVITE_PERIOD_DAYS,
+    }
+    return TemplateResponse(request, "admin/salawat_invitation.html", context)

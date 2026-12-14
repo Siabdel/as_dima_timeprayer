@@ -255,6 +255,9 @@ class TestSubscriptionEndpoints:
         resp = auth_client.post(self.SUBSCRIBE_URL, self.VALID_SUB, format="json")
         assert resp.status_code == 201
         assert PushSubscription.objects.filter(user=user, endpoint=self.VALID_SUB["endpoint"]).exists()
+        # Nouvel abonnement : notifications du compte activées automatiquement.
+        from apps.accounts.models import UserPreference
+        assert UserPreference.objects.get(user=user).notifications_enabled is True
 
     def test_subscribe_renews_existing(self, auth_client):
         auth_client.post(self.SUBSCRIBE_URL, self.VALID_SUB, format="json")

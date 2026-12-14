@@ -1,0 +1,61 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% comment %}Page « Invitation » : QR code du lien d'invitation courant (staff).{% endcomment %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .inv-wrap { max-width: 560px; margin: 16px 0; }
+  .inv-qr { display: block; width: min(320px, 80vw); height: auto; border: 1px solid var(--hairline-color); border-radius: 8px; background: #fff; }
+  .inv-url { font-family: monospace; word-break: break-all; background: var(--darkened-bg); padding: 8px 10px; border-radius: 4px; }
+  .inv-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .inv-warn { background: #fdecea; color: #8a1c13; border-left: 4px solid #C1272D; padding: 10px 14px; border-radius: 4px; }
+  .inv-note { color: var(--body-quiet-color); font-size: .9rem; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Accueil</a> › Invitation</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" class="inv-wrap">
+  {% if not invite_required %}
+    <p class="inv-warn">L'accès sur invitation est désactivé (<code>INVITE_REQUIRED=false</code>) : l'application est ouverte à tous, le code ci-dessous n'est pas exigé.</p>
+  {% endif %}
+
+  <p>Faites scanner ce QR code avec l'appareil photo du téléphone : il ouvre l'application et donne accès à un nouvel appareil.</p>
+
+  <canvas id="inv-qr" class="inv-qr" width="320" height="320" aria-label="QR code du lien d'invitation"></canvas>
+
+  <p class="inv-url" id="inv-url">{{ invite_url }}</p>
+
+  <div class="inv-actions">
+    <button type="button" class="button" id="inv-copy">Copier le lien</button>
+    <a class="button" id="inv-download" download="salawat-invitation.png" href="#">Télécharger le QR</a>
+  </div>
+
+  <ul class="inv-note">
+    <li>Code renouvelé tous les {{ period_days }} jours ; prochain changement le <b>{{ invite.renewed_at|date:"d/m/Y à H:i" }}</b>.</li>
+    <li>Ce QR reste accepté jusqu'au <b>{{ invite.valid_until|date:"d/m/Y à H:i" }}</b> ; après, revenez sur cette page pour en partager un nouveau.</li>
+    <li>Les appareils déjà enregistrés gardent leur accès, même après expiration du code.</li>
+  </ul>
+</div>
+
+<script src="{% static 'accounts/qrcode.min.js' %}"></script>
+<script>
+  (function () {
+    var url = document.getElementById('inv-url').textContent.trim();
+    var canvas = document.getElementById('inv-qr');
+    QRCode.toCanvas(canvas, url, {
+      width: 320, margin: 2, errorCorrectionLevel: 'M',
+      color: { dark: '#14746F', light: '#ffffff' }
+    }, function () {
+      document.getElementById('inv-download').href = canvas.toDataURL('image/png');
+    });
+    document.getElementById('inv-copy').addEventListener('click', function (e) {
+      navigator.clipboard.writeText(url).then(function () { e.target.textContent = 'Lien copié'; },
+        function () { window.prompt('Copiez ce lien :', url); });
+    });
+  })();
+</script>
+{% endblock %}

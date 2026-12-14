@@ -297,3 +297,66 @@ class TestSettingsPreferences:
             {"adhan_volume": 150},
         ):
             assert api_client.put(self.URL, bad, format="json").status_code == 400, bad
+
+
+@pytest.mark.django_db
+class TestInvitation:
+    """Accès sur invitation : seul un nouvel appareil doit présenter un code."""
+
+    @pytest.fixture(autouse=True)
+    def require_invite(self, settings):
+        settings.INVITE_REQUIRED = True
+        settings.INVITE_PERIOD_DAYS = 3
+
+    def test_new_device_without_invite_refused(self, api_client):
+        resp = api_client.post(DEVICE_URL, {}, format="json")
+        assert resp.status_code == 403
+        assert resp.data["error"]["code"] == "invite_required"
+        from apps.accounts.models import Device
+        assert not Device.objects.exists()
+
+    def test_new_device_with_bad_invite_refused(self, api_client):
+        resp = api_client.post(DEVICE_URL, {"invite": "mauvais"}, format="json")
+        assert resp.status_code == 403
+
+    def test_new_device_with_current_invite(self, api_client):
+        from apps.accounts.invitations import current_invite
+        resp = api_client.post(DEVICE_URL, {"invite": current_invite()["code"]}, format="json")
+        assert resp.status_code == 201
+
+    def test_known_device_needs_no_invite(self, api_client, settings):
+        from apps.accounts.invitations import current_invite
+        secret = api_client.post(
+            DEVICE_URL, {"invite": current_invite()["code"]}, format="json"
+        ).data["device_secret"]
+        resp = api_client.post(DEVICE_URL, {"device_secret": secret}, format="json")
+        assert resp.status_code == 200
+
+    def test_code_rotation(self):
+        from datetime import datetime, timedelta, timezone
+        from apps.accounts.invitations import current_invite, is_valid_invite
+        t0 = datetime(2026, 12, 14, 12, tzinfo=timezone.utc)
+        inv = current_invite(t0)
+        assert is_valid_invite(inv["code"], t0)
+        # Encore accepté pendant la période suivante, plus après.
+        assert is_valid_invite(inv["code"], inv["renewed_at"] + timedelta(days=2))
+        assert not is_valid_invite(inv["code"], inv["valid_until"] + timedelta(seconds=1))
+        assert current_invite(inv["renewed_at"])["code"] != inv["code"]
+        assert inv["renewed_at"] - t0 <= timedelta(days=3)
+
+    def test_admin_invitation_page(self, client, django_user_model):
+        from apps.accounts.invitations import current_invite
+        admin = django_user_model.objects.create_superuser(
+            email="admin@example.com", password="UnMotDePasseSolide1!"
+        )
+        client.force_login(admin)
+        resp = client.get("/admin/invitation/")
+        assert resp.status_code == 200
+        assert f"?invite={current_invite()['code']}" in resp.content.decode()
+
+    def test_invitation_page_staff_only(self, client, user):
+        client.force_login(user)
+        assert client.get("/admin/invitation/").status_code == 302
+
+    def test_me_exposes_is_staff(self, auth_client):
+        assert auth_client.get("/api/v1/auth/me/").data["is_staff"] is False

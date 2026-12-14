@@ -231,6 +231,18 @@ CELERY_BEAT_SCHEDULE = {
 # anonyme d'un appareil est supprimé (voir apps.accounts.tasks).
 DEVICE_INACTIVE_DAYS = int(os.environ.get("DEVICE_INACTIVE_DAYS", "365"))
 
+# Accès sur invitation : un nouvel appareil n'obtient un compte qu'avec un
+# code d'invitation valide (lien du QR code, page admin « Invitation »).
+# Le code change tous les INVITE_PERIOD_DAYS jours ; celui de la période
+# précédente reste accepté, donc un QR partagé vaut entre 3 et 6 jours.
+# Les appareils déjà enregistrés ne sont pas concernés.
+INVITE_REQUIRED = os.environ.get("INVITE_REQUIRED", "true").lower() in ("1", "true", "yes")
+INVITE_PERIOD_DAYS = int(os.environ.get("INVITE_PERIOD_DAYS", "3"))
+
+# Adresse publique de l'application (lien d'invitation du QR code). Vide :
+# l'adresse est déduite de la requête de la page admin.
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "").rstrip("/")
+
 # ---------------------------------------------------------------------------
 # APIs externes — clés jamais exposées au frontend
 # ---------------------------------------------------------------------------

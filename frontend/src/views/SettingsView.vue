@@ -22,7 +22,6 @@ import { useReadingStatusStore } from '../stores/readingStatus';
 import SettingsPreferencesPanel from '../components/SettingsPreferencesPanel.vue';
 import LocationSettingsCard from '../components/LocationSettingsCard.vue';
 import CalcSettingsCard from '../components/CalcSettingsCard.vue';
-import ShareAppCard from '../components/ShareAppCard.vue';
 import InstallAppCard from '../components/InstallAppCard.vue';
 import {
   isPushSupported,
@@ -355,6 +354,8 @@ async function onSendTest() {
 // ---------------------------------------------------------------------------
 onMounted(async () => {
   if (auth.isAuthenticated) {
+    // Profil : « is_staff » décide de l'affichage des réglages avancés.
+    auth.fetchMe().catch(() => {});
     try {
       const preference = await preferences.fetch();
       mirrorPreferences(preference);
@@ -406,11 +407,13 @@ async function retrySession() {
       <!-- Installer l'app (toujours accessible, même après « Plus tard ») -->
       <InstallAppCard />
 
-      <!-- Partager l'app : QR code, lien, menu de partage -->
-      <ShareAppCard />
+      <!-- Réglages avancés (calcul, alertes par prière, fuseau, audio du Coran) :
+           administrateurs seulement ; les autres appareils gardent les valeurs
+           par défaut (méthode Maroc, toutes les prières). Le QR code
+           d'invitation est dans l'admin Django (/admin/invitation/). -->
 
       <!-- Calcul des horaires (méthode + école juridique) -->
-      <CalcSettingsCard />
+      <CalcSettingsCard v-if="auth.isStaff" />
 
       <!-- Session de l'appareil pas encore ouverte (hors ligne, serveur injoignable) -->
       <div v-if="!auth.isAuthenticated" class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2" role="note">
@@ -426,7 +429,7 @@ async function retrySession() {
 
       <template v-if="auth.isAuthenticated">
       <!-- ===================== Préférences de notification ===================== -->
-      <div class="card shadow-sm mb-4">
+      <div v-if="auth.isStaff" class="card shadow-sm mb-4">
         <div class="card-body p-4">
           <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
             <h2 class="h6 text-uppercase text-muted mb-0">
@@ -600,7 +603,7 @@ async function retrySession() {
       </template>
 
       <!-- Fuseau/calcul/alertes (compte) + récitateur et cache audio (local) -->
-      <SettingsPreferencesPanel :local-only="!auth.isAuthenticated" />
+      <SettingsPreferencesPanel v-if="auth.isStaff" :local-only="!auth.isAuthenticated" />
 
       <template v-if="auth.isAuthenticated">
 
@@ -730,7 +733,7 @@ async function retrySession() {
             </p>
 
             <!-- Dernières notifications envoyées (information) -->
-            <div v-if="recentNotifications.length" class="mt-4">
+            <div v-if="auth.isStaff && recentNotifications.length" class="mt-4">
               <h3 class="h6 small text-uppercase text-muted mb-2">
                 Dernières notifications
               </h3>
