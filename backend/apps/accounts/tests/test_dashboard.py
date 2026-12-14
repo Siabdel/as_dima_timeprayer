@@ -1,11 +1,16 @@
 """Page « Synthèse » de l'admin : accès réservé et alertes."""
+from datetime import timedelta
+
 import pytest
+from django.core.cache import cache
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.accounts.dashboard import collect_stats
 from apps.accounts.models import Device, User, UserPreference
 from apps.locations.models import Location
 from apps.notifications.models import PushSubscription
+from apps.notifications.tasks import SCAN_HEARTBEAT_KEY, scan_prayer_notifications
 
 URL = "/admin/synthese/"
 
@@ -22,6 +27,14 @@ def _ready_user(email="a@example.com", n=1):
     PushSubscription.objects.create(user=user, endpoint=f"https://push.example/{n}",
                                     p256dh="k", auth="a")
     return user
+
+
+@pytest.fixture(autouse=True)
+def fresh_heartbeat():
+    """Par défaut, le scanner vient de passer (pas d'alerte « beat arrêté »)."""
+    cache.set(SCAN_HEARTBEAT_KEY, timezone.now().timestamp(), timeout=None)
+    yield
+    cache.delete(SCAN_HEARTBEAT_KEY)
 
 
 @pytest.mark.django_db
@@ -62,3 +75,22 @@ class TestSynthese:
 
     def test_no_alert_when_empty(self):
         assert collect_stats()["alerts"] == []
+
+    def test_alert_when_scanner_never_ran(self):
+        cache.delete(SCAN_HEARTBEAT_KEY)
+        stats = collect_stats()
+        assert stats["scan_stale"] is True
+        assert any("jamais enregistré" in a for a in stats["alerts"])
+
+    def test_alert_when_scanner_stale(self):
+        cache.set(SCAN_HEARTBEAT_KEY, (timezone.now() - timedelta(minutes=20)).timestamp())
+        stats = collect_stats()
+        assert stats["scan_stale"] is True
+        assert any("ne passe plus" in a for a in stats["alerts"])
+
+    def test_scan_task_writes_heartbeat(self):
+        cache.delete(SCAN_HEARTBEAT_KEY)
+        scan_prayer_notifications()
+        stats = collect_stats()
+        assert stats["scan_stale"] is False
+        assert stats["last_scan"] is not None

@@ -260,6 +260,11 @@ def send_prayer_notification(self, user_id: int, prayer_name: str, date_iso: str
     return f"sent:{sent},gone:{gone}"
 
 
+# Horodatage (secondes epoch) du dernier passage du scanner : écrit à chaque
+# exécution, il prouve que « beat » planifie et que « worker » exécute.
+SCAN_HEARTBEAT_KEY = "notif-scan-heartbeat"
+
+
 @shared_task
 def scan_prayer_notifications() -> dict:
     """
@@ -268,6 +273,8 @@ def scan_prayer_notifications() -> dict:
     de sonner dans leur fuseau horaire.
     """
     now_utc = dj_timezone.now()
+    # Preuve de vie de « beat » et « worker », lue par la page Synthèse.
+    cache.set(SCAN_HEARTBEAT_KEY, now_utc.timestamp(), timeout=None)
     triggered = []
 
     for prefs in (

@@ -76,6 +76,7 @@
       <ul>
         {% for label, n in stats.logs_7d.detail %}<li>{{ label|capfirst }} <b>{{ n }}</b></li>
         {% empty %}<li>Aucun traitement <b>0</b></li>{% endfor %}
+        <li>Dernier passage du scanner <b class="{% if stats.scan_stale %}syn-warn{% else %}syn-ok{% endif %}">{% if stats.last_scan %}{{ stats.last_scan|date:"d/m/Y H:i" }}{% else %}jamais{% endif %}</b></li>
         <li>Dernier envoi <b>{% if stats.last_sent %}{{ stats.last_sent|date:"d/m/Y H:i" }}{% else %}jamais{% endif %}</b></li>
       </ul>
     </section>

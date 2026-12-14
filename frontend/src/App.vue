@@ -3,6 +3,7 @@
 // Le lecteur audio du Coran est monté ICI (une seule fois, jamais démonté en
 // naviguant) : l'état vit dans le store Pinia « quranPlayer ».
 import { onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { useFlashStore } from './stores/flash';
 import { useQuranPlayerStore } from './stores/quranPlayer';
 import {
@@ -15,6 +16,7 @@ import { initPwaInstall } from './services/pwaInstall';
 import InstallPrompt from './components/InstallPrompt.vue';
 import AudioPlayer from './components/AudioPlayer.vue';
 
+const route = useRoute();
 const flash = useFlashStore();
 const quranPlayer = useQuranPlayerStore();
 
@@ -104,7 +106,8 @@ onMounted(() => {
         <span class="flex-grow-1">{{ flash.message.text }}</span>
         <button type="button" class="btn-close" aria-label="Fermer" @click="flash.clear()"></button>
       </div>
-      <InstallPrompt />
+      <!-- Bannière masquée dans les Réglages, qui ont leur propre section -->
+      <InstallPrompt v-if="route.name !== 'settings'" />
       <router-view />
     </main>
 

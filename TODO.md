@@ -23,12 +23,12 @@
 - [x] **Demande 5 — Identité visuelle** (déployé 2026-11-30) : en-tête rouge du drapeau avec liseré vert, logo provisoire (`public/icons/dimatlas-logo.svg`, étoile verte), « DimAtlas Digital Solutions » ; pied de page « © DimAtlas Digital Solutions · dimatlas.com · Auteur : Abdelaziz Sadquaoui » ; écran de démarrage rouge et vert (1,2 s, une fois par session, dans `index.html`).
 - [ ] Remplacer le logo provisoire par le logo définitif de DimAtlas s'il en existe un. Les icônes de l'app (écran d'accueil du téléphone) restent celles de Salawat.
 
-- [ ] Réglages : aucune section « Installer l'application » ; après « Plus tard » la bannière disparaît 7 jours sans autre moyen de la rouvrir.
+- [x] Réglages : section « Installer l'application » toujours accessible (même après « Plus tard ») : bouton Android, étapes iPhone, ou consigne générale ; confirmation si déjà installée. Bannière globale masquée sur /settings (2026-12-14, non déployé).
 
 - [x] Écran de démarrage Bismillah (arabe + français), vert / rouge / or, étoile de zellige ; couleur de lancement PWA verte (déployé 2026-12-11).
 - [x] Accueil : date grégorienne à côté de la date hégirienne (déployé 2026-12-11).
 - [x] Admin : page « Synthèse » `/admin/synthese/` (appareils, abonnements push, prêts pour l'Adhan, envois 24 h / 7 j, alertes), lien en tête de l'accueil de l'admin — déployé 2026-12-11 (095d149).
-- [ ] Synthèse : alerte supplémentaire possible si « beat » ne tourne plus (heartbeat Celery), si besoin.
+- [x] Synthèse : alerte « le scanner des notifications ne passe plus » si aucun passage depuis 15 min (heartbeat Redis écrit par `scan_prayer_notifications`) + ligne « Dernier passage du scanner » (2026-12-14, non déployé). Juste après le déploiement, l'alerte peut s'afficher jusqu'au premier passage (≤ 5 min).
 
 ## À vérifier (non testé dans un navigateur)
 - [ ] Suivi verset/mot : tester avec plusieurs récitateurs (certains n'ont peut-être pas de `timestamps`/`segments`).

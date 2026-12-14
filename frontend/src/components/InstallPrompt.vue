@@ -1,16 +1,20 @@
 <script setup>
 // Invitation à installer l'application (écran d'accueil du téléphone).
 // Android / Chrome : bouton « Installer » (boîte native). iPhone : étapes Safari.
+// Prop « inline » : version affichée dans les Réglages, toujours visible (même
+// après « Plus tard ») et sans bouton « Plus tard ».
 import { computed } from 'vue';
 import { installState, installAvailable, promptInstall, dismissInstall } from '../services/pwaInstall';
 
-const visible = computed(() => installAvailable() && !installState.dismissed);
+const props = defineProps({ inline: { type: Boolean, default: false } });
+
+const visible = computed(() => installAvailable() && (props.inline || !installState.dismissed));
 const showIosSteps = computed(() => installState.isIos && !installState.canPrompt);
 const openInSafari = computed(() => showIosSteps.value && installState.iosBrowser === 'inapp');
 
 async function install() {
   const result = await promptInstall();
-  if (result === 'dismissed') dismissInstall();
+  if (result === 'dismissed' && !props.inline) dismissInstall();
 }
 </script>
 
@@ -46,7 +50,7 @@ async function install() {
         <button v-if="!showIosSteps" type="button" class="btn btn-sm btn-pc-green" @click="install">
           <i class="bi bi-download me-1" aria-hidden="true"></i>Installer
         </button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" @click="dismissInstall">
+        <button v-if="!inline" type="button" class="btn btn-sm btn-outline-secondary" @click="dismissInstall">
           Plus tard
         </button>
       </div>

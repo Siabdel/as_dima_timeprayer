@@ -6,16 +6,33 @@ Une seule page de chiffres pour voir d'un coup d'œil si l'Adhan peut partir
 silencieuse (abonnés présents mais aucun envoi depuis 24 h).
 Réservée aux comptes staff (`admin.site.admin_view`).
 """
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.contrib import admin
+from django.core.cache import cache
 from django.db.models import Count
 from django.template.response import TemplateResponse
 from django.utils import timezone
 
 from apps.notifications.models import PrayerNotificationLog, PushSubscription
+from apps.notifications.tasks import SCAN_HEARTBEAT_KEY
 
 from .models import Device, User, UserPreference
+
+# Le scanner passe toutes les 5 minutes : au-delà de 3 passages manqués,
+# « beat » ou « worker » est considéré comme arrêté.
+SCAN_STALE_AFTER = timedelta(minutes=15)
+
+
+def last_scan_at():
+    """Date du dernier passage du scanner de notifications (None si inconnu)."""
+    try:
+        ts = cache.get(SCAN_HEARTBEAT_KEY)
+    except Exception:  # cache injoignable : la page reste affichable
+        return None
+    if ts is None:
+        return None
+    return datetime.fromtimestamp(float(ts), tz=dt_timezone.utc)
 
 
 def collect_stats(now=None) -> dict:
@@ -57,7 +74,19 @@ def collect_stats(now=None) -> dict:
     logs_7d = by_status(week_ago)
     errors_7d = PushSubscription.objects.filter(last_error_at__gte=week_ago).count()
 
+    last_scan = last_scan_at()
+    scan_stale = last_scan is None or now - last_scan > SCAN_STALE_AFTER
+
     alerts = []
+    if scan_stale:
+        since = (
+            f"depuis le {timezone.localtime(last_scan):%d/%m/%Y à %H:%M}" if last_scan
+            else "jamais enregistré"
+        )
+        alerts.append(
+            f"Le scanner des notifications ne passe plus ({since}) : "
+            "vérifier les conteneurs « beat » et « worker »."
+        )
     if ready_ids and logs_24h["sent"] == 0:
         alerts.append(
             f"{len(ready_ids)} appareil(s) prêt(s) pour l'Adhan, mais aucune notification "
@@ -95,6 +124,8 @@ def collect_stats(now=None) -> dict:
         "logs_24h": logs_24h,
         "logs_7d": logs_7d,
         "last_sent": last_sent,
+        "last_scan": last_scan,
+        "scan_stale": scan_stale,
         "alerts": alerts,
     }
 

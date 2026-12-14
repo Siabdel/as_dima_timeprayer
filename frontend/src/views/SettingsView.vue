@@ -23,6 +23,7 @@ import SettingsPreferencesPanel from '../components/SettingsPreferencesPanel.vue
 import LocationSettingsCard from '../components/LocationSettingsCard.vue';
 import CalcSettingsCard from '../components/CalcSettingsCard.vue';
 import ShareAppCard from '../components/ShareAppCard.vue';
+import InstallAppCard from '../components/InstallAppCard.vue';
 import {
   isPushSupported,
   requestPermissionAndSubscribe,
@@ -401,6 +402,9 @@ async function retrySession() {
 
       <!-- Ma position (lieu des horaires et de la météo) -->
       <LocationSettingsCard />
+
+      <!-- Installer l'app (toujours accessible, même après « Plus tard ») -->
+      <InstallAppCard />
 
       <!-- Partager l'app : QR code, lien, menu de partage -->
       <ShareAppCard />
