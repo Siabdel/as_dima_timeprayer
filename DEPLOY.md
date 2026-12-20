@@ -331,6 +331,7 @@ notifications (Réglages) et envoyer la notification de test. Sur la page de syn
 | 2026-11-30 | 6abec1e … | Lieu enregistré sur le compte, scanner de notifications autonome, identité visuelle |
 | 2026-12-11 | e5f7d12 … 095d149 | En-tête Maroc, compte anonyme par appareil (c324430), écran Bismillah, date grégorienne, Ramadan, Adhan plus fiable, géocodage des villes (b4debaf), page de synthèse admin |
 | 2026-12-14 | 501dffa … c0daffa | Accès sur invitation (QR dans `/admin/invitation/`), réglages allégés, section « Installer l'application », alerte « scanner arrêté » dans la synthèse |
+| 2026-12-20 | 049c261 … 6eb8b94 | Connexion admin revenue dans le menu (`/login`), QR d'invitation dans les Réglages pour l'admin connecté (`GET /api/v1/auth/invitation/`). Envoyé depuis un worktree propre du commit (modifications non commitées exclues), `rsync --no-perms` |
 
 Les utilisateurs de la PWA reçoivent la nouvelle version à leur prochaine ouverture
 (service worker avec `skipWaiting`).
