@@ -23,6 +23,7 @@ import SettingsPreferencesPanel from '../components/SettingsPreferencesPanel.vue
 import LocationSettingsCard from '../components/LocationSettingsCard.vue';
 import CalcSettingsCard from '../components/CalcSettingsCard.vue';
 import InstallAppCard from '../components/InstallAppCard.vue';
+import InviteCard from '../components/InviteCard.vue';
 import {
   isPushSupported,
   requestPermissionAndSubscribe,
@@ -407,10 +408,12 @@ async function retrySession() {
       <!-- Installer l'app (toujours accessible, même après « Plus tard ») -->
       <InstallAppCard />
 
+      <!-- QR code d'invitation : administrateur connecté seulement -->
+      <InviteCard v-if="auth.isStaff" />
+
       <!-- Réglages avancés (calcul, alertes par prière, fuseau, audio du Coran) :
            administrateurs seulement ; les autres appareils gardent les valeurs
-           par défaut (méthode Maroc, toutes les prières). Le QR code
-           d'invitation est dans l'admin Django (/admin/invitation/). -->
+           par défaut (méthode Maroc, toutes les prières). -->
 
       <!-- Calcul des horaires (méthode + école juridique) -->
       <CalcSettingsCard v-if="auth.isStaff" />

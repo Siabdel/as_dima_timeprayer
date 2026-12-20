@@ -104,11 +104,6 @@ onMounted(() => {
           <!-- Session : connexion réservée aux administrateurs -->
           <ul class="navbar-nav align-items-xl-center">
             <template v-if="auth.isStaff">
-              <li class="nav-item">
-                <router-link class="nav-link" to="/invite">
-                  <i class="bi bi-qr-code me-1" aria-hidden="true"></i>Inviter
-                </router-link>
-              </li>
               <li class="nav-item mt-2 mt-xl-0 ms-xl-2">
                 <button class="btn btn-outline-light btn-sm" type="button" @click="handleLogout">
                   Déconnexion

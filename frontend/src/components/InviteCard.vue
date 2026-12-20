@@ -1,13 +1,10 @@
 <script setup>
-// « Inviter » (administrateurs) : QR code du lien d'invitation courant, à
-// faire scanner, copier ou partager. Le code vient de GET /auth/invitation/ ;
+// Carte « Inviter » des Réglages (administrateurs connectés seulement) : QR
+// code du lien d'invitation courant, à faire scanner, copier ou partager. Le code vient de GET /auth/invitation/ ;
 // le QR est généré dans le navigateur.
 import { computed, onMounted, ref } from 'vue';
 import QRCode from 'qrcode';
 import * as authApi from '../api/auth';
-import { useAuthStore } from '../stores/auth';
-
-const auth = useAuthStore();
 
 const invite = ref(null);
 const qrDataUrl = ref('');
@@ -33,7 +30,7 @@ onMounted(async () => {
     });
   } catch (e) {
     error.value = e?.response?.status === 403 || e?.response?.status === 401
-      ? 'Page réservée aux administrateurs : connectez-vous d’abord.'
+      ? 'Réservé aux administrateurs : reconnectez-vous.'
       : 'Impossible de charger le code d’invitation (serveur injoignable ?).';
   }
 });
@@ -62,15 +59,14 @@ async function copy() {
 </script>
 
 <template>
-  <div class="card shadow-sm mx-auto pc-invite">
+  <div id="invitation" class="card shadow-sm mb-4">
     <div class="card-body p-4 text-center">
-      <h1 class="h4 mb-2"><i class="bi bi-qr-code me-1" aria-hidden="true"></i>Inviter</h1>
+      <h2 class="h6 text-uppercase text-muted text-start mb-3">
+        <i class="bi bi-qr-code me-1" aria-hidden="true"></i>Inviter (QR code)
+      </h2>
 
-      <div v-if="error" class="alert alert-warning text-start" role="alert">
+      <div v-if="error" class="alert alert-warning text-start mb-0" role="alert">
         {{ error }}
-        <router-link v-if="!auth.isStaff" class="d-block mt-2" :to="{ name: 'login' }">
-          Se connecter
-        </router-link>
       </div>
 
       <div v-else-if="!invite" class="py-4">
@@ -112,9 +108,6 @@ async function copy() {
 </template>
 
 <style scoped>
-.pc-invite {
-  max-width: 32rem;
-}
 .pc-invite-qr {
   width: min(320px, 80vw);
   height: auto;

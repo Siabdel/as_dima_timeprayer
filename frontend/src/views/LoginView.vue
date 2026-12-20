@@ -1,7 +1,7 @@
 <script setup>
 // Connexion administrateur (e-mail + mot de passe). Le grand public n'en a
 // pas besoin : chaque appareil a son compte anonyme. Après connexion, l'admin
-// voit les réglages avancés et la page « Inviter » (QR code d'invitation).
+// voit dans les Réglages les réglages avancés et le QR code d'invitation.
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
@@ -23,7 +23,7 @@ async function submit() {
     await auth.login(email.value.trim(), password.value);
     password.value = '';
     flash.show('Connecté en tant qu’administrateur.');
-    router.push({ name: 'invite' });
+    router.push({ name: 'settings', hash: '#invitation' });
   } catch (e) {
     const status = e?.response?.status;
     if (!e?.response) error.value = 'Serveur injoignable. Vérifiez votre connexion.';
@@ -49,8 +49,8 @@ async function submit() {
         <h1 class="h4 mb-3">Connecté</h1>
         <p class="mb-3">Vous êtes connecté en tant qu’administrateur ({{ auth.user?.email }}).</p>
         <div class="d-flex flex-wrap gap-2">
-          <router-link class="btn btn-success" :to="{ name: 'invite' }">
-            <i class="bi bi-qr-code me-1" aria-hidden="true"></i>Inviter (QR code)
+          <router-link class="btn btn-success" :to="{ name: 'settings', hash: '#invitation' }">
+            <i class="bi bi-qr-code me-1" aria-hidden="true"></i>QR code d’invitation (Réglages)
           </router-link>
           <button class="btn btn-outline-secondary" type="button" @click="auth.logout()">
             Déconnexion

@@ -31,7 +31,7 @@ async function start() {
   captureInviteFromUrl();
   const auth = useAuthStore();
   const session = auth.ensureSession().catch(() => null);
-  // Profil (is_staff) : affiche « Inviter » et « Déconnexion » aux admins.
+  // Profil (is_staff) : menu « Déconnexion » et QR des Réglages pour les admins.
   session.then((tokens) => tokens && auth.fetchMe()).catch(() => null);
   if (!auth.isAuthenticated) {
     await Promise.race([session, new Promise((resolve) => setTimeout(resolve, 5000))]);
