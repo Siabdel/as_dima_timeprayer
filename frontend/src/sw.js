@@ -28,8 +28,14 @@ import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 
-// Application monopage : toute navigation bascule sur index.html pré-caché.
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html')));
+// Application monopage : toute navigation bascule sur index.html pré-caché,
+// sauf les pages servies par le backend Django (admin, API, statiques,
+// santé) : sans cette exclusion, /admin/ ouvrait l'app au lieu de l'admin.
+registerRoute(
+  new NavigationRoute(createHandlerBoundToURL('/index.html'), {
+    denylist: [/^\/admin(\/|$)/, /^\/api\//, /^\/static\//, /^\/health(\/|$)/],
+  })
+);
 
 // Audio du Coran : cache d'exécution (écoute hors ligne + économie de données).
 // Les requêtes « Range » (lecture/seek) sont servies depuis le cache ; la page
