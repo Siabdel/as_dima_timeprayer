@@ -9,6 +9,8 @@ import CalendarView from '../views/CalendarView.vue';
 import RamadanView from '../views/RamadanView.vue';
 import LibraryView from '../views/LibraryView.vue';
 import SettingsView from '../views/SettingsView.vue';
+import LoginView from '../views/LoginView.vue';
+import InviteView from '../views/InviteView.vue';
 
 const routes = [
   { path: '/', name: 'prayer-times', component: PrayerTimesView },
@@ -27,9 +29,11 @@ const routes = [
     name: 'settings',
     component: SettingsView,
   },
-  // Plus de connexion ni d'inscription : chaque appareil a son compte
-  // anonyme. Les anciens liens ramènent à l'accueil.
-  { path: '/login', redirect: '/' },
+  // Connexion réservée aux administrateurs : le grand public n'en a pas
+  // besoin (chaque appareil a son compte anonyme). Pas d'inscription.
+  { path: '/login', name: 'login', component: LoginView },
+  // QR code d'invitation (administrateurs ; la page gère le refus)
+  { path: '/invite', name: 'invite', component: InviteView },
   { path: '/register', redirect: '/' },
   // Route inconnue : retour à l'accueil
   { path: '/:pathMatch(.*)*', redirect: '/' },

@@ -358,5 +358,15 @@ class TestInvitation:
         client.force_login(user)
         assert client.get("/admin/invitation/").status_code == 302
 
+    def test_invitation_api_staff_only(self, auth_client, user):
+        from apps.accounts.invitations import current_invite
+
+        assert auth_client.get("/api/v1/auth/invitation/").status_code == 403
+        user.is_staff = True
+        user.save()
+        resp = auth_client.get("/api/v1/auth/invitation/")
+        assert resp.status_code == 200
+        assert resp.data["code"] == current_invite()["code"]
+
     def test_me_exposes_is_staff(self, auth_client):
         assert auth_client.get("/api/v1/auth/me/").data["is_staff"] is False

@@ -5,6 +5,7 @@ Vues d'authentification et de préférences :
 - POST /api/v1/auth/token/refresh/→ rafraîchissement
 - GET/PATCH /api/v1/auth/me/      → profil courant
 - GET/PUT /api/v1/auth/preferences/ → préférences utilisateur
+- GET /api/v1/auth/invitation/   → code d'invitation courant (administrateurs)
 """
 import hashlib
 import secrets
@@ -23,7 +24,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from config.throttles import DeviceRateThrottle
 
-from .invitations import is_valid_invite
+from .invitations import current_invite, is_valid_invite
 from .models import Device, User, UserPreference
 from .serializers import UserPreferenceSerializer, UserSerializer
 
@@ -114,6 +115,23 @@ class StaffTokenObtainPairSerializer(TokenObtainPairSerializer):
 
 class StaffTokenObtainPairView(TokenObtainPairView):
     serializer_class = StaffTokenObtainPairSerializer
+
+
+class InvitationView(APIView):
+    """Code d'invitation courant, pour le QR « Inviter » de l'application."""
+
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request):
+        invite = current_invite()
+        return Response(
+            {
+                "code": invite["code"],
+                "renewed_at": invite["renewed_at"],
+                "valid_until": invite["valid_until"],
+                "invite_required": settings.INVITE_REQUIRED,
+            }
+        )
 
 
 class MeView(generics.RetrieveUpdateAPIView):

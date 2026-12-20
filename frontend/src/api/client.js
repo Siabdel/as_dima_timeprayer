@@ -118,6 +118,50 @@ export function isInviteRequiredError(error) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Session administrateur : un admin peut se connecter par mot de passe
+// (/auth/token/, réservé aux comptes is_staff). Ses jetons remplacent ceux
+// de l'appareil ; le secret d'appareil est conservé pour revenir au compte
+// anonyme à la déconnexion (ou si la session admin expire).
+// ---------------------------------------------------------------------------
+const STAFF_KEY = 'pc_staff';
+
+/** Vrai si les jetons stockés sont ceux d'un administrateur connecté. */
+export function isStaffSession() {
+  try {
+    return window.localStorage.getItem(STAFF_KEY) === '1' && Boolean(getTokens()?.access);
+  } catch {
+    return false;
+  }
+}
+
+function setStaffSession(on) {
+  try {
+    if (on) window.localStorage.setItem(STAFF_KEY, '1');
+    else window.localStorage.removeItem(STAFF_KEY);
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
+/**
+ * Connexion administrateur par e-mail et mot de passe.
+ * @returns {Promise<{ access: string, refresh: string }>}
+ */
+export async function staffLogin(email, password) {
+  const { data } = await axios.post(`${API_BASE_URL}/auth/token/`, { email, password });
+  setTokens(data);
+  setStaffSession(true);
+  return data;
+}
+
+/** Déconnexion administrateur : retour au compte anonyme de l'appareil. */
+export function staffLogout() {
+  setStaffSession(false);
+  clearTokens();
+  return deviceSession();
+}
+
 // Promesse partagée : plusieurs appels simultanés n'ouvrent qu'une session.
 let devicePromise = null;
 
@@ -138,6 +182,7 @@ export function deviceSession() {
         try {
           const { data } = await axios.post(url, { device_secret: secret });
           setTokens(data);
+          setStaffSession(false);
           return data;
         } catch (error) {
           // Réseau indisponible : on garde le secret pour la prochaine fois.
@@ -166,6 +211,7 @@ export function deviceSession() {
       setDeviceSecret(data.device_secret);
       const tokens = { access: data.access, refresh: data.refresh };
       setTokens(tokens);
+      setStaffSession(false);
       return tokens;
     })().finally(() => {
       devicePromise = null;

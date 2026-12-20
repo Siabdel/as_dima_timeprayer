@@ -3,7 +3,14 @@
 // reçoit un compte anonyme au premier lancement (voir api/client.js).
 import { defineStore } from 'pinia';
 import * as authApi from '../api/auth';
-import { getTokens, deviceSession, isInviteRequiredError } from '../api/client';
+import {
+  getTokens,
+  deviceSession,
+  isInviteRequiredError,
+  isStaffSession,
+  staffLogin,
+  staffLogout,
+} from '../api/client';
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -27,6 +34,13 @@ export const useAuthStore = defineStore('auth', {
      * l'application reste utilisable avec ses réglages locaux.
      */
     async ensureSession() {
+      // Admin connecté : on garde sa session (l'intercepteur la rafraîchit,
+      // et revient au compte de l'appareil si elle a expiré).
+      if (isStaffSession()) {
+        this.tokens = getTokens();
+        this.fetchMe().catch(() => null);
+        return this.tokens;
+      }
       try {
         this.tokens = await deviceSession();
         this.inviteRequired = false;
@@ -34,6 +48,24 @@ export const useAuthStore = defineStore('auth', {
       } catch (error) {
         if (isInviteRequiredError(error)) this.inviteRequired = true;
         throw error;
+      }
+    },
+
+    /** Connexion administrateur (e-mail + mot de passe). */
+    async login(email, password) {
+      this.tokens = await staffLogin(email, password);
+      this.inviteRequired = false;
+      await this.fetchMe();
+    },
+
+    /** Déconnexion administrateur : retour au compte anonyme de l'appareil. */
+    async logout() {
+      this.user = null;
+      try {
+        this.tokens = await staffLogout();
+        await this.fetchMe();
+      } catch {
+        this.tokens = getTokens();
       }
     },
 
@@ -49,7 +81,10 @@ export const useAuthStore = defineStore('auth', {
 // automatiquement (auth:session) ou impossible (auth:logout).
 if (typeof window !== 'undefined') {
   window.addEventListener('auth:session', () => {
-    useAuthStore().tokens = getTokens();
+    const auth = useAuthStore();
+    auth.tokens = getTokens();
+    // Session admin expirée → compte de l'appareil : le menu doit le refléter.
+    if (auth.user?.is_staff && !isStaffSession()) auth.fetchMe().catch(() => null);
   });
   window.addEventListener('auth:logout', () => {
     const auth = useAuthStore();

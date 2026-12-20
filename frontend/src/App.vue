@@ -3,7 +3,7 @@
 // Le lecteur audio du Coran est monté ICI (une seule fois, jamais démonté en
 // naviguant) : l'état vit dans le store Pinia « quranPlayer ».
 import { onMounted, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useFlashStore } from './stores/flash';
 import { useAuthStore } from './stores/auth';
 import { useQuranPlayerStore } from './stores/quranPlayer';
@@ -18,11 +18,19 @@ import InstallPrompt from './components/InstallPrompt.vue';
 import AudioPlayer from './components/AudioPlayer.vue';
 
 const route = useRoute();
+const router = useRouter();
 const flash = useFlashStore();
 const auth = useAuthStore();
 const quranPlayer = useQuranPlayerStore();
 
 const currentYear = new Date().getFullYear();
+
+// Déconnexion admin : retour au compte anonyme de l'appareil, puis accueil.
+async function handleLogout() {
+  await auth.logout();
+  flash.show('Déconnecté : l’appareil reprend son compte habituel.', 'info');
+  router.push('/');
+}
 
 // Élément <audio> unique de l'application : rendu au niveau racine, il
 // persiste en naviguant. Le store s'y attache une fois au montage.
@@ -92,6 +100,25 @@ onMounted(() => {
               <router-link class="nav-link" to="/settings">Réglages</router-link>
             </li>
           </ul>
+
+          <!-- Session : connexion réservée aux administrateurs -->
+          <ul class="navbar-nav align-items-xl-center">
+            <template v-if="auth.isStaff">
+              <li class="nav-item">
+                <router-link class="nav-link" to="/invite">
+                  <i class="bi bi-qr-code me-1" aria-hidden="true"></i>Inviter
+                </router-link>
+              </li>
+              <li class="nav-item mt-2 mt-xl-0 ms-xl-2">
+                <button class="btn btn-outline-light btn-sm" type="button" @click="handleLogout">
+                  Déconnexion
+                </button>
+              </li>
+            </template>
+            <li v-else class="nav-item">
+              <router-link class="nav-link" to="/login">Connexion</router-link>
+            </li>
+          </ul>
         </div>
       </div>
     </nav>
@@ -109,7 +136,7 @@ onMounted(() => {
         <button type="button" class="btn-close" aria-label="Fermer" @click="flash.clear()"></button>
       </div>
       <!-- Application sur invitation : nouvel appareil sans code valide -->
-      <div v-if="auth.inviteRequired && !auth.isAuthenticated"
+      <div v-if="auth.inviteRequired && !auth.isAuthenticated && route.name !== 'login'"
            class="card shadow-sm mx-auto text-center pc-invite-gate" role="alert">
         <div class="card-body p-4">
           <i class="bi bi-envelope-paper-heart fs-1 text-success" aria-hidden="true"></i>
@@ -122,6 +149,9 @@ onMounted(() => {
             Un lien d'invitation n'est valable que quelques jours : s'il a expiré,
             demandez-en un nouveau à la personne qui vous l'a envoyé.
           </p>
+          <router-link class="d-inline-block small mt-3" to="/login">
+            Administrateur ? Se connecter
+          </router-link>
         </div>
       </div>
       <template v-else>

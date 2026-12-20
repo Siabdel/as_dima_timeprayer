@@ -1,7 +1,7 @@
 /**
  * Tests E2E — Compte par appareil (aucune connexion demandée).
  * Couvre : session ouverte automatiquement au premier lancement, même compte
- * après rechargement, disparition des pages de connexion et d'inscription,
+ * après rechargement, connexion réservée aux administrateurs (pas d'inscription),
  * connexion par mot de passe refusée aux comptes non administrateurs.
  */
 import { test, expect } from '@playwright/test';
@@ -21,8 +21,8 @@ test.describe('Compte par appareil', () => {
     const { tokens } = await readSession(page);
     expect(tokens?.access).toBeTruthy();
 
-    // Plus aucun lien de connexion ou d'inscription dans la navigation.
-    await expect(page.getByRole('link', { name: 'Connexion' })).toHaveCount(0);
+    // Connexion (administrateurs) accessible, aucune inscription.
+    await expect(page.getByRole('link', { name: 'Connexion' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Inscription' })).toHaveCount(0);
   });
 
@@ -36,11 +36,11 @@ test.describe('Compte par appareil', () => {
     expect((await readSession(page)).device).toBe(before);
   });
 
-  test('les anciennes pages /login et /register ramènent à l\'accueil', async ({ page }) => {
-    for (const path of ['/login', '/register']) {
-      await page.goto(path);
-      await expect(page).toHaveURL(/\/$/);
-    }
+  test('/login affiche la connexion admin, /register ramène à l\'accueil', async ({ page }) => {
+    await page.goto('/login');
+    await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
+    await page.goto('/register');
+    await expect(page).toHaveURL(/\/$/);
   });
 
   test('un secret d\'appareil rouvre la session via l\'API', async ({ request }) => {
